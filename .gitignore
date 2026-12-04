@@ -12,3 +12,6 @@ web/dist/
 .DS_Store
 Thumbs.db
 
+# Agent docs
+agent/
+

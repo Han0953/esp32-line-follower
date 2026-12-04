@@ -132,6 +132,12 @@ const sensorCells = Array.from(
 );
 
 let standbyHintTimer: number | null = null;
+let isDraggingPwm = false;
+let modeSyncLockUntil = 0;
+let pwmSyncLockUntil = 0;
+let ledSyncLockUntil = 0;
+
+const TELEMETRY_SYNC_LOCK_MS = 400;
 
 const socket = new RobotSocket({
   onConnectionChange: (connState) => renderConnectionState(connState),
@@ -222,12 +228,14 @@ function setRobotMode(targetMode: RobotMode, sendToRobot = true): void {
   renderSensorArray(state.sensors, state.lineError);
 
   if (sendToRobot) {
+    modeSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
     socket.send({ type: "mode", mode: targetMode });
   }
 }
 
 function triggerEmergencyStop(): void {
   thumbController.resetAll();
+  modeSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
   setRobotMode("STOP", false);
   socket.sendEmergencyStop();
   state.motorLeft = 0;
@@ -325,13 +333,15 @@ function renderBattery(voltage: number | null): void {
 
 function setPwmLimit(value: number, sendToRobot: boolean): void {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
+  const changed = clamped !== state.pwmLimit;
   state.pwmLimit = clamped;
   pwmSliderFill.style.width = `${clamped}%`;
   pwmSliderThumb.style.left = `${clamped}%`;
   pwmLimitReadout.textContent = `${clamped}%`;
   pwmSliderTrack.setAttribute("aria-valuenow", String(clamped));
 
-  if (sendToRobot) {
+  if (sendToRobot && changed) {
+    pwmSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
     socket.send({ type: "pwm_limit", value: clamped });
   }
 }
@@ -353,11 +363,37 @@ function updatePidSummaryBadge(pid: PidParams): void {
   pidSummaryBadge.textContent = `${pid.kp} / ${pid.ki} / ${pid.kd}`;
 }
 
+function syncPresetSelection(pid: PidParams): void {
+  const match = PID_PRESETS.find(
+    (preset) =>
+      Math.abs(preset.params.kp - pid.kp) < 1e-4 &&
+      Math.abs(preset.params.ki - pid.ki) < 1e-4 &&
+      Math.abs(preset.params.kd - pid.kd) < 1e-4
+  );
+  const nextId = match ? match.id : "custom";
+  const nextLabel = match ? match.label : "Kustom";
+  if (state.selectedPresetId !== nextId || presetCurrentLabel.textContent !== nextLabel) {
+    state.selectedPresetId = nextId;
+    presetCurrentLabel.textContent = nextLabel;
+    renderPresetOptions();
+  }
+}
+
 function applyTelemetry(msg: TelemetryMessage): void {
-  if (msg.mode !== state.mode) {
+  const now = Date.now();
+
+  if (msg.mode === state.mode) {
+    modeSyncLockUntil = 0;
+  } else if (now >= modeSyncLockUntil) {
     setRobotMode(msg.mode, false);
   }
-  setPwmLimit(msg.pwm_limit, false);
+
+  if (msg.pwm_limit === state.pwmLimit) {
+    pwmSyncLockUntil = 0;
+  } else if (!isDraggingPwm && now >= pwmSyncLockUntil) {
+    setPwmLimit(msg.pwm_limit, false);
+  }
+
   state.sensors = msg.sensors;
   state.lineError = msg.line_error;
   state.motorLeft = msg.motor_left;
@@ -366,7 +402,13 @@ function applyTelemetry(msg: TelemetryMessage): void {
 
   renderSensorArray(msg.sensors, msg.line_error);
   renderMotorReadouts(msg.motor_left, msg.motor_right);
-  renderLedState(msg.led_front, msg.led_rear);
+
+  if (msg.led_front === state.ledFront && msg.led_rear === state.ledRear) {
+    ledSyncLockUntil = 0;
+  } else if (now >= ledSyncLockUntil) {
+    renderLedState(msg.led_front, msg.led_rear);
+  }
+
   renderBattery(msg.battery_v);
 
   if (!state.pidPopoverOpen) {
@@ -375,6 +417,7 @@ function applyTelemetry(msg: TelemetryMessage): void {
     inputPidKi.value = String(msg.pid.ki);
     inputPidKd.value = String(msg.pid.kd);
     updatePidSummaryBadge(msg.pid);
+    syncPresetSelection(msg.pid);
   }
 }
 
@@ -461,12 +504,14 @@ function bindHudAndUtilityEvents(): void {
 
   btnLedFront.addEventListener("click", () => {
     const nextFront = !state.ledFront;
+    ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
     renderLedState(nextFront, state.ledRear);
     socket.send({ type: "led", front: nextFront, rear: state.ledRear });
   });
 
   btnLedRear.addEventListener("click", () => {
     const nextRear = !state.ledRear;
+    ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
     renderLedState(state.ledFront, nextRear);
     socket.send({ type: "led", front: state.ledFront, rear: nextRear });
   });
@@ -487,6 +532,7 @@ function bindPwmSliderEvents(): void {
   pwmSliderTrack.addEventListener("pointerdown", (e: PointerEvent) => {
     e.preventDefault();
     sliderPointerId = e.pointerId;
+    isDraggingPwm = true;
     try {
       pwmSliderTrack.setPointerCapture(e.pointerId);
     } catch {
@@ -507,6 +553,7 @@ function bindPwmSliderEvents(): void {
       return;
     }
     sliderPointerId = null;
+    isDraggingPwm = false;
   };
 
   pwmSliderTrack.addEventListener("pointerup", endSlide);
@@ -630,6 +677,7 @@ function bindPidPopoverEvents(): void {
 
     state.pid = nextPid;
     updatePidSummaryBadge(nextPid);
+    syncPresetSelection(nextPid);
     socket.send({ type: "pid", ...nextPid });
 
     pidFeedbackMsg.textContent = "Tersimpan";
@@ -638,6 +686,18 @@ function bindPidPopoverEvents(): void {
       pidFeedbackMsg.textContent = "";
     }, 1500);
   });
+
+  const syncFromInputs = (): void => {
+    const kp = Number.parseFloat(inputPidKp.value);
+    const ki = Number.parseFloat(inputPidKi.value);
+    const kd = Number.parseFloat(inputPidKd.value);
+    if (Number.isFinite(kp) && Number.isFinite(ki) && Number.isFinite(kd)) {
+      syncPresetSelection({ kp, ki, kd });
+    }
+  };
+  inputPidKp.addEventListener("input", syncFromInputs);
+  inputPidKi.addEventListener("input", syncFromInputs);
+  inputPidKd.addEventListener("input", syncFromInputs);
 
   window.addEventListener("keydown", (e: KeyboardEvent) => {
     if (e.key === "Escape" && state.pidPopoverOpen) {

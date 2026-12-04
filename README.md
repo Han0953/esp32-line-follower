@@ -15,7 +15,7 @@ esp32-line-follower/
 
 ## Tech Stack
 
-- **Mikrokontroler:** ESP32 DevKit V1 / ESP32U + 30-Pin Expansion Board
+- **Mikrokontroler:** ESP32 38-Pin dengan Antena Eksternal (`ESP32-WROOM-32U`) + 38-Pin Expansion Board
 - **Driver & Sensor:** L298N Dual H-Bridge + TCRT5000 5-Channel IR Array
 - **Firmware:** Rust (`xtensa-esp32-espidf`, `esp-idf-svc`, `serde_json`)
 - **Frontend:** Vanilla TypeScript, Vite (`vite-plugin-singlefile`), Tailwind CSS, Gzip
