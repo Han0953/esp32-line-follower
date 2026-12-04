@@ -7,12 +7,33 @@ export interface PidParams {
   kd: number;
 }
 
+export type StrobePatternId = 1 | 2 | 3 | 4 | 5;
+
+export interface StrobePatternOption {
+  id: StrobePatternId;
+  label: string;
+}
+
+export const STROBE_PATTERNS: readonly StrobePatternOption[] = [
+  { id: 1, label: "Patroli 4x" },
+  { id: 2, label: "Bergantian" },
+  { id: 3, label: "Cepat" },
+  { id: 4, label: "Kilat 2x" },
+  { id: 5, label: "Silang 2-1" },
+] as const;
+
 export type ClientMessage =
   | { type: "mode"; mode: RobotMode }
   | { type: "stop" }
   | { type: "move"; throttle: number; steering: number }
   | { type: "pwm_limit"; value: number }
-  | { type: "led"; front: boolean; rear: boolean; strobe: boolean }
+  | {
+      type: "led";
+      front: boolean;
+      rear: boolean;
+      strobe: boolean;
+      strobe_pattern: StrobePatternId;
+    }
   | { type: "pid"; kp: number; ki: number; kd: number };
 
 export type SensorTuple = [number, number, number, number, number];
@@ -28,6 +49,7 @@ export interface TelemetryMessage {
   led_front: boolean;
   led_rear: boolean;
   led_strobe: boolean;
+  led_strobe_pattern?: number;
   battery_v: number;
   pid: PidParams;
 }
@@ -96,6 +118,8 @@ export function isTelemetryMessage(value: unknown): value is TelemetryMessage {
     typeof value.led_front === "boolean" &&
     typeof value.led_rear === "boolean" &&
     (typeof value.led_strobe === "boolean" || value.led_strobe === undefined) &&
+    (typeof value.led_strobe_pattern === "number" ||
+      value.led_strobe_pattern === undefined) &&
     typeof value.battery_v === "number" &&
     typeof pid.kp === "number" &&
     typeof pid.ki === "number" &&

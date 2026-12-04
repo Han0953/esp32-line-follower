@@ -9,8 +9,11 @@ pub const PIN_SENSORS: [u8; 5] = [16, 17, 18, 19, 21];
 
 pub const PIN_LED_FRONT: u8 = 22;
 pub const PIN_LED_REAR: u8 = 23;
-pub const PIN_LED_STROBE_LEFT: u8 = 13;
+// GPIO 2 connects to GND via resistor+LED so boot/flash download mode stays LOW and unaffected.
+pub const PIN_LED_STROBE_LEFT: u8 = 2;
 pub const PIN_LED_STROBE_RIGHT: u8 = 4;
+pub const DEFAULT_STROBE_PATTERN: u8 = 1;
+pub const STROBE_PATTERN_COUNT: u8 = 5;
 
 // Input-only GPIO35 relies on the 3-pin button module's onboard pull resistor (supply VCC with 3.3V).
 // Set false if your specific 3-pin button module outputs HIGH when pressed.

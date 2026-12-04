@@ -652,7 +652,7 @@
                   <span data-icon="icon-strobe" data-icon-size="16" class="shrink-0"></span>
                   <div class="flex flex-col items-start min-w-0">
                     <span class="text-xs font-semibold leading-tight">Strobo Biru</span>
-                    <span class="text-[10px] opacity-75">Kedip Kiri / Kanan</span>
+                    <span id="sublabel-led-strobe" class="text-[10px] opacity-75">Pola: Patroli 4x</span>
                   </div>
                 </div>
                 <span class="flex items-center gap-1.5 shrink-0">
@@ -660,6 +660,23 @@
                   <span id="dot-led-strobe" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
                 </span>
               </button>
+            </div>
+
+            <!-- Pemilih 5 Pola Strobo -->
+            <div class="flex flex-col gap-1">
+              <span class="type-micro-label">Pola Strobo</span>
+              <div
+                id="strobe-pattern-group"
+                role="group"
+                aria-label="Pilihan Pola Strobo"
+                class="surface-recessed rounded-lg p-1.5 grid grid-cols-3 gap-1.5"
+              >
+                <button type="button" data-strobe-pattern="1" aria-pressed="true" class="tactile-keycap is-active rounded py-1.5 px-1.5 text-[11px] font-semibold">Patroli 4x</button>
+                <button type="button" data-strobe-pattern="2" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Bergantian</button>
+                <button type="button" data-strobe-pattern="3" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Cepat</button>
+                <button type="button" data-strobe-pattern="4" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Kilat 2x</button>
+                <button type="button" data-strobe-pattern="5" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold col-span-2">Silang 2-1</button>
+              </div>
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-0.5">

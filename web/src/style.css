@@ -275,6 +275,8 @@ input:focus-visible,
 
 .surface-popover.popover-left {
   transform-origin: bottom left;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
 }
 
 .surface-popover:not([hidden]) {
@@ -557,32 +559,169 @@ input:focus-visible,
     color: var(--ink-primary);
   }
 
+  /* Portrait Typography Scale (Landscape tetap tidak tersentuh) */
+  .type-start-title {
+    font-size: 1.45rem;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
+  }
+
+  .type-telemetry-num {
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+
+  .type-btn-label {
+    font-size: 0.875rem;
+    letter-spacing: 0.01em;
+  }
+
+  .type-micro-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  /* Pre-Flight Portrait Refinements */
   .preflight-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: start;
     overflow-y: auto;
-    gap: 12px;
-    padding: 12px;
+    gap: 14px;
+    padding: 14px;
   }
 
+  #view-preflight p,
+  #portrait-guard p {
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  #view-preflight .surface-panel {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  #pf-ws-status,
+  #pf-boot-mode,
+  #pf-battery-val,
+  #pf-selected-summary {
+    font-size: 0.85rem;
+  }
+
+  #btn-launch-cockpit .type-btn-label {
+    font-size: 0.95rem;
+  }
+
+  /* Cockpit Portrait Layout & Hierarchy */
   .cockpit-shell {
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px;
-    padding: 10px;
+    gap: 12px;
+    padding: 12px;
   }
 
   .hud-bar-grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     height: auto;
-    padding: 8px;
-    gap: 8px;
+    padding: 10px;
+    gap: 10px;
   }
 
   .hud-mode {
     grid-column: 1 / -1;
     order: 3;
+  }
+
+  .hud-mode button {
+    height: 38px;
+  }
+
+  .btn-emergency-stop {
+    min-width: 76px;
+    height: 34px;
+  }
+
+  #cockpit-main-grid > section {
+    gap: 12px;
+  }
+
+  #sensor-line-status {
+    font-size: 0.85rem;
+  }
+
+  .sensor-cell {
+    min-height: 82px;
+    padding: 8px 4px;
+  }
+
+  .sensor-cell span:first-child {
+    font-size: 0.85rem;
+  }
+
+  .sensor-cell span:nth-child(2) {
+    width: 12px;
+    height: 12px;
+  }
+
+  .sensor-cell span:last-child {
+    font-size: 0.75rem;
+  }
+
+  .pwm-slider-track {
+    height: 14px;
+    border-radius: 7px;
+  }
+
+  .pwm-slider-thumb {
+    width: 26px;
+    height: 30px;
+  }
+
+  #btn-lights-toggle,
+  #btn-pid-toggle {
+    padding: 12px 12px;
+  }
+
+  #btn-lights-toggle .text-xs,
+  #btn-pid-toggle .text-xs {
+    font-size: 0.9rem;
+  }
+
+  #lights-summary-badge,
+  #pid-summary-badge {
+    font-size: 0.72rem;
+    margin-top: 3px;
+  }
+
+  #lights-popover,
+  #pid-popover {
+    bottom: 70px;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  #lights-popover .text-xs,
+  #pid-popover .text-xs {
+    font-size: 0.85rem;
+  }
+
+  #strobe-pattern-group button {
+    font-size: 0.78rem;
+    padding: 8px 6px;
+  }
+
+  #input-pid-kp,
+  #input-pid-ki,
+  #input-pid-kd {
+    font-size: 0.95rem;
+    padding: 8px 10px;
+  }
+
+  .rotate-stage {
+    width: 136px;
+    height: 96px;
   }
 }
 

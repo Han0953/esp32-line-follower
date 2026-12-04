@@ -1,9 +1,11 @@
 import { hydrateIcons, renderIcon } from "./icons";
 import {
   PID_PRESETS,
+  STROBE_PATTERNS,
   type PidParams,
   type RobotMode,
   type SensorTuple,
+  type StrobePatternId,
   type TelemetryMessage,
 } from "./types";
 import { RobotSocket, type ConnectionState } from "./ws";
@@ -21,6 +23,7 @@ interface UiState {
   ledFront: boolean;
   ledRear: boolean;
   ledStrobe: boolean;
+  ledStrobePattern: StrobePatternId;
   batteryV: number | null;
   pid: PidParams;
   selectedPresetId: string;
@@ -50,6 +53,7 @@ const state: UiState = {
   ledFront: false,
   ledRear: false,
   ledStrobe: false,
+  ledStrobePattern: 1,
   batteryV: null,
   pid: { kp: 35.0, ki: 0.5, kd: 14.0 },
   selectedPresetId: "balanced",
@@ -126,8 +130,12 @@ const btnLedRear = getElement<HTMLButtonElement>("btn-led-rear");
 const labelLedRear = getElement<HTMLElement>("label-led-rear");
 const dotLedRear = getElement<HTMLElement>("dot-led-rear");
 const btnLedStrobe = getElement<HTMLButtonElement>("btn-led-strobe");
+const sublabelLedStrobe = getElement<HTMLElement>("sublabel-led-strobe");
 const labelLedStrobe = getElement<HTMLElement>("label-led-strobe");
 const dotLedStrobe = getElement<HTMLElement>("dot-led-strobe");
+const strobePatternButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-strobe-pattern]")
+);
 
 const btnPidToggle = getElement<HTMLButtonElement>("btn-pid-toggle");
 const pidSummaryBadge = getElement<HTMLElement>("pid-summary-badge");
@@ -384,10 +392,23 @@ function setPwmLimit(value: number, sendToRobot: boolean): void {
   }
 }
 
-function renderLedState(front: boolean, rear: boolean, strobe: boolean): void {
+function clampStrobePattern(raw: number | undefined): StrobePatternId {
+  if (raw === 1 || raw === 2 || raw === 3 || raw === 4 || raw === 5) {
+    return raw;
+  }
+  return 1;
+}
+
+function renderLedState(
+  front: boolean,
+  rear: boolean,
+  strobe: boolean,
+  strobePattern: StrobePatternId = state.ledStrobePattern
+): void {
   state.ledFront = front;
   state.ledRear = rear;
   state.ledStrobe = strobe;
+  state.ledStrobePattern = strobePattern;
 
   btnLedFront.classList.toggle("is-led-on", front);
   btnLedFront.setAttribute("aria-pressed", String(front));
@@ -404,6 +425,16 @@ function renderLedState(front: boolean, rear: boolean, strobe: boolean): void {
   labelLedStrobe.textContent = strobe ? "AKTIF" : "MATI";
   dotLedStrobe.style.backgroundColor = strobe ? "#FAF9F5" : "#B8B5AA";
 
+  const patternMeta = STROBE_PATTERNS.find((p) => p.id === strobePattern);
+  sublabelLedStrobe.textContent = `Pola: ${patternMeta ? patternMeta.label : "Patroli 4x"}`;
+
+  strobePatternButtons.forEach((btn) => {
+    const id = Number(btn.dataset.strobePattern);
+    const selected = id === strobePattern;
+    btn.classList.toggle("is-active", selected);
+    btn.setAttribute("aria-pressed", String(selected));
+  });
+
   const activeCount = Number(front) + Number(rear) + Number(strobe);
   lightsSummaryBadge.textContent = `${activeCount}/3 Aktif`;
   lightsPopoverStatus.textContent = `${activeCount}/3 Menyala`;
@@ -413,10 +444,21 @@ function renderLedState(front: boolean, rear: boolean, strobe: boolean): void {
   );
 }
 
-function sendLedCommand(front: boolean, rear: boolean, strobe: boolean): void {
+function sendLedCommand(
+  front: boolean,
+  rear: boolean,
+  strobe: boolean,
+  strobePattern: StrobePatternId = state.ledStrobePattern
+): void {
   ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
-  renderLedState(front, rear, strobe);
-  socket.send({ type: "led", front, rear, strobe });
+  renderLedState(front, rear, strobe, strobePattern);
+  socket.send({
+    type: "led",
+    front,
+    rear,
+    strobe,
+    strobe_pattern: strobePattern,
+  });
 }
 
 function updatePidSummaryBadge(pid: PidParams): void {
@@ -464,14 +506,16 @@ function applyTelemetry(msg: TelemetryMessage): void {
   renderMotorReadouts(msg.motor_left, msg.motor_right);
 
   const nextStrobe = msg.led_strobe ?? false;
+  const nextPattern = clampStrobePattern(msg.led_strobe_pattern);
   if (
     msg.led_front === state.ledFront &&
     msg.led_rear === state.ledRear &&
-    nextStrobe === state.ledStrobe
+    nextStrobe === state.ledStrobe &&
+    nextPattern === state.ledStrobePattern
   ) {
     ledSyncLockUntil = 0;
   } else if (now >= ledSyncLockUntil) {
-    renderLedState(msg.led_front, msg.led_rear, nextStrobe);
+    renderLedState(msg.led_front, msg.led_rear, nextStrobe, nextPattern);
   }
 
   renderBattery(msg.battery_v);
@@ -620,6 +664,13 @@ function bindHudAndUtilityEvents(): void {
 
   btnLedStrobe.addEventListener("click", () => {
     sendLedCommand(state.ledFront, state.ledRear, !state.ledStrobe);
+  });
+
+  strobePatternButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextPattern = clampStrobePattern(Number(btn.dataset.strobePattern));
+      sendLedCommand(state.ledFront, state.ledRear, true, nextPattern);
+    });
   });
 
   btnLightsAllOff.addEventListener("click", () => {
@@ -941,6 +992,6 @@ bindPidPopoverEvents();
 bindFullscreenEvents();
 setRobotMode("STOP", false);
 setPwmLimit(80, false);
-renderLedState(false, false, false);
+renderLedState(false, false, false, 1);
 renderBattery(null);
 socket.connect();

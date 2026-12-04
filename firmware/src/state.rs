@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
-use crate::config::{DEFAULT_PWM_LIMIT, WATCHDOG_TIMEOUT_MS};
+use crate::config::{
+    DEFAULT_PWM_LIMIT, DEFAULT_STROBE_PATTERN, STROBE_PATTERN_COUNT, WATCHDOG_TIMEOUT_MS,
+};
 use crate::pid::PidParams;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +55,12 @@ pub enum ClientMessage {
     Move { linear: f32, angular: f32 },
     PwmLimit { value: u8 },
     LedSingle { target: LedTarget, state: bool },
-    LedGroup { front: bool, rear: bool, strobe: Option<bool> },
+    LedGroup {
+        front: bool,
+        rear: bool,
+        strobe: Option<bool>,
+        strobe_pattern: Option<u8>,
+    },
     Pid { kp: f32, ki: f32, kd: f32 },
 }
 
@@ -116,10 +123,15 @@ impl ClientMessage {
                     obj.get("rear").and_then(|v| v.as_bool()),
                 ) {
                     let strobe = obj.get("strobe").and_then(|v| v.as_bool());
+                    let strobe_pattern = obj
+                        .get("strobe_pattern")
+                        .and_then(|v| v.as_u64())
+                        .map(|n| (n as u8).clamp(1, STROBE_PATTERN_COUNT));
                     return Ok(Self::LedGroup {
                         front,
                         rear,
                         strobe,
+                        strobe_pattern,
                     });
                 }
                 let target = match obj.get("target").and_then(|v| v.as_str()) {
@@ -167,6 +179,7 @@ pub struct TelemetryMessage {
     pub led_front: bool,
     pub led_rear: bool,
     pub led_strobe: bool,
+    pub led_strobe_pattern: u8,
     pub battery_v: f32,
     pub pid: PidParams,
 }
@@ -181,6 +194,7 @@ pub struct RobotState {
     pub led_front: bool,
     pub led_rear: bool,
     pub led_strobe: bool,
+    pub led_strobe_pattern: u8,
     pub pid_params: PidParams,
     pub sensors: [u8; 5],
     pub error: f32,
@@ -201,6 +215,7 @@ impl Default for RobotState {
             led_front: false,
             led_rear: false,
             led_strobe: false,
+            led_strobe_pattern: DEFAULT_STROBE_PATTERN,
             pid_params: PidParams::default(),
             sensors: [0; 5],
             error: 0.0,
@@ -343,6 +358,7 @@ impl RobotState {
                 front,
                 rear,
                 strobe,
+                strobe_pattern,
             } => {
                 if self.led_front != front {
                     self.led_front = front;
@@ -365,6 +381,13 @@ impl RobotState {
                             "[LED] Strobo Biru -> {}",
                             if st { "HIDUP" } else { "MATI" }
                         );
+                    }
+                }
+                if let Some(pat) = strobe_pattern {
+                    let clamped = pat.clamp(1, STROBE_PATTERN_COUNT);
+                    if self.led_strobe_pattern != clamped {
+                        self.led_strobe_pattern = clamped;
+                        info!("[LED] Pola Strobo -> #{}", clamped);
                     }
                 }
                 false
@@ -428,6 +451,7 @@ impl RobotState {
             led_front: self.led_front,
             led_rear: self.led_rear,
             led_strobe: self.led_strobe,
+            led_strobe_pattern: self.led_strobe_pattern,
             battery_v: self.battery_v,
             pid: self.pid_params,
         }

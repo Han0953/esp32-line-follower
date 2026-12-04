@@ -31,6 +31,45 @@ use crate::sensor::LineSensorReader;
 use crate::server::{start_network, WsSessionRegistry};
 use crate::state::{lock_state, RobotMode, RobotState};
 
+fn eval_strobe_pattern(pattern: u8, tick: u8) -> (bool, bool, u8) {
+    match pattern {
+        // 1: Patroli 4x (Kiri 4x cepat, lalu Kanan 4x cepat)
+        1 => {
+            let out = match tick {
+                0..=3 | 8..=11 | 16..=19 | 24..=27 => (true, false),
+                40..=43 | 48..=51 | 56..=59 | 64..=67 => (false, true),
+                _ => (false, false),
+            };
+            (out.0, out.1, (tick + 1) % 80)
+        }
+        // 2: Bergantian (Kiri - Kanan 200ms)
+        2 => {
+            let left = tick < 20;
+            (left, !left, (tick + 1) % 40)
+        }
+        // 3: Cepat (Kiri - Kanan 90ms)
+        3 => {
+            let left = tick < 9;
+            (left, !left, (tick + 1) % 18)
+        }
+        // 4: Kilat 2x (Kedua LED kedip 2x cepat serentak)
+        4 => {
+            let both = matches!(tick, 0..=4 | 10..=14);
+            (both, both, (tick + 1) % 40)
+        }
+        // 5: Silang 2-1 (Kiri 2x + Kanan 1x, lalu Kanan 2x + Kiri 1x)
+        5 => {
+            let out = match tick {
+                0..=5 | 11..=16 | 60..=65 => (true, false),
+                22..=27 | 38..=43 | 49..=54 => (false, true),
+                _ => (false, false),
+            };
+            (out.0, out.1, (tick + 1) % 76)
+        }
+        _ => (false, false, 0),
+    }
+}
+
 fn main() -> anyhow::Result<()> {
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
@@ -89,7 +128,7 @@ fn main() -> anyhow::Result<()> {
 
     let mut led_front_pin = PinDriver::output(peripherals.pins.gpio22)?;
     let mut led_rear_pin = PinDriver::output(peripherals.pins.gpio23)?;
-    let mut led_strobe_left_pin = PinDriver::output(peripherals.pins.gpio13)?;
+    let mut led_strobe_left_pin = PinDriver::output(peripherals.pins.gpio2)?;
     let mut led_strobe_right_pin = PinDriver::output(peripherals.pins.gpio4)?;
     led_front_pin.set_low()?;
     led_rear_pin.set_low()?;
@@ -134,6 +173,7 @@ fn main() -> anyhow::Result<()> {
     let mut prev_led_rear = false;
     let mut prev_strobe_left = false;
     let mut prev_strobe_right = false;
+    let mut prev_strobe_pattern: u8 = 1;
     let mut strobe_tick: u8 = 0;
 
     // Sample initial button level at boot so a held/inverted pin never auto-starts AUTO on power-up.
@@ -196,7 +236,17 @@ fn main() -> anyhow::Result<()> {
         }
         cycle_count = cycle_count.wrapping_add(1);
 
-        let (mode, linear, angular, pwm_limit, pid_params, led_front, led_rear, led_strobe) = {
+        let (
+            mode,
+            linear,
+            angular,
+            pwm_limit,
+            pid_params,
+            led_front,
+            led_rear,
+            led_strobe,
+            led_strobe_pattern,
+        ) = {
             let mut state = lock_state(&shared_state);
             state.sensors = sensor_sample.raw;
             state.error = sensor_sample.line_error;
@@ -210,6 +260,7 @@ fn main() -> anyhow::Result<()> {
                 state.led_front,
                 state.led_rear,
                 state.led_strobe,
+                state.led_strobe_pattern,
             )
         };
 
@@ -230,14 +281,15 @@ fn main() -> anyhow::Result<()> {
             prev_led_rear = led_rear;
         }
 
+        if led_strobe_pattern != prev_strobe_pattern {
+            prev_strobe_pattern = led_strobe_pattern;
+            strobe_tick = 0;
+        }
+
         let (want_strobe_left, want_strobe_right) = if led_strobe {
-            let pattern = match strobe_tick {
-                0..=4 | 10..=14 => (true, false),
-                20..=24 | 30..=34 => (false, true),
-                _ => (false, false),
-            };
-            strobe_tick = (strobe_tick + 1) % 40;
-            pattern
+            let (l, r, next_tick) = eval_strobe_pattern(led_strobe_pattern, strobe_tick);
+            strobe_tick = next_tick;
+            (l, r)
         } else {
             strobe_tick = 0;
             (false, false)
