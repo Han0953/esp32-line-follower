@@ -10,6 +10,8 @@ export type IconName =
   | "icon-arrow-right"
   | "icon-headlight"
   | "icon-taillight"
+  | "icon-strobe"
+  | "icon-lights"
   | "icon-sliders"
   | "icon-chevron-down"
   | "icon-rotate-phone"
@@ -42,6 +44,10 @@ const ICON_PATHS: Record<IconName, string> = {
     '<path d="M11 6H6a4 4 0 0 0 0 8h5z"/><path d="M15 7h6"/><path d="M15 10h7"/><path d="M15 13h6"/>',
   "icon-taillight":
     '<rect x="3" y="6" width="8" height="8" rx="2"/><path d="M15 7l5-1"/><path d="M15 10h6"/><path d="M15 13l5 1"/>',
+  "icon-strobe":
+    '<path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14"/><path d="M12 3v2"/><path d="m4.9 6.9 1.4 1.4"/><path d="m19.1 6.9-1.4 1.4"/>',
+  "icon-lights":
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   "icon-sliders":
     '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>',
   "icon-chevron-down":

@@ -180,6 +180,11 @@ input:focus-visible,
   color: inherit;
 }
 
+#zone-throttle[hidden],
+#zone-steering[hidden] {
+  display: none;
+}
+
 /* Modal Backdrop */
 .modal-backdrop {
   position: fixed;
@@ -258,7 +263,7 @@ input:focus-visible,
     0 0 0 var(--accent-danger-edge);
 }
 
-/* Level 2: Floating Popover / PID Drawer */
+/* Level 2: Floating Popover / Lights & PID Drawers */
 .surface-popover {
   background-color: var(--surface-elevated);
   border: 1px solid var(--border-hover);
@@ -266,9 +271,40 @@ input:focus-visible,
     0 10px 25px -5px rgba(22, 23, 26, 0.18),
     0 4px 10px -2px rgba(22, 23, 26, 0.08);
   transform-origin: bottom right;
-  transition:
-    opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.surface-popover.popover-left {
+  transform-origin: bottom left;
+}
+
+.surface-popover:not([hidden]) {
+  animation: popover-fade-in 150ms ease-out both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface-popover:not([hidden]) {
+    animation: popover-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+@keyframes popover-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .surface-popover[hidden] {
@@ -404,28 +440,115 @@ input:focus-visible,
 
 .cockpit-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 27fr) minmax(0, 46fr) minmax(0, 27fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 8px;
   min-height: 0;
   height: 100%;
 }
 
+.cockpit-main-grid.is-manual-layout {
+  grid-template-columns: minmax(0, 27fr) minmax(0, 46fr) minmax(0, 27fr);
+}
+
+.cockpit-main-grid.is-auto-layout {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+}
+
 .chevron-icon {
-  transition: transform 150ms ease;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .chevron-icon.is-open {
   transform: rotate(180deg);
 }
 
-/* Portrait Orientation Guard */
+/* Rotate-to-Landscape Animated Cue (GPU transform-only, gated on no-preference) */
+.rotate-stage {
+  position: relative;
+  width: 120px;
+  height: 86px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rotate-target-outline {
+  position: absolute;
+  width: 64px;
+  height: 40px;
+  border: 1.5px dashed #9E9B90;
+  border-radius: 7px;
+  opacity: 0.85;
+}
+
+.rotate-phone-device {
+  position: relative;
+  z-index: 2;
+  color: var(--accent-active);
+  transform: rotate(-45deg);
+}
+
+.rotate-arrow-cue {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  color: var(--ink-secondary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rotate-phone-device {
+    transform: rotate(0deg);
+    animation: rotate-phone-to-landscape 2.4s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+
+  .rotate-arrow-cue {
+    animation: rotate-cue-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes rotate-phone-to-landscape {
+  0%,
+  18% {
+    transform: rotate(0deg);
+  }
+  46%,
+  74% {
+    transform: rotate(-90deg);
+  }
+  94%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes rotate-cue-pulse {
+  0%,
+  18% {
+    opacity: 0.45;
+    transform: rotate(0deg);
+  }
+  46%,
+  74% {
+    opacity: 1;
+    transform: rotate(-18deg);
+  }
+  94%,
+  100% {
+    opacity: 0.45;
+    transform: rotate(0deg);
+  }
+}
+
+/* Portrait Orientation Guard: Hanya aktif jika mode MANUAL membutuhkan landscape */
 #portrait-guard {
   display: none;
 }
 
 @media (orientation: portrait) {
-  #portrait-guard {
+  body.requires-landscape #portrait-guard {
     display: flex;
     position: fixed;
     inset: 0;
@@ -433,13 +556,40 @@ input:focus-visible,
     background-color: var(--bg-chassis);
     color: var(--ink-primary);
   }
+
+  .preflight-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: start;
+    overflow-y: auto;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .cockpit-shell {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .hud-bar-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    height: auto;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .hud-mode {
+    grid-column: 1 / -1;
+    order: 3;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .view-screen,
+  .chevron-icon {
+    transition-property: opacity;
+    transition-duration: 120ms;
   }
 }

@@ -20,9 +20,11 @@ interface UiState {
   motorRight: number;
   ledFront: boolean;
   ledRear: boolean;
+  ledStrobe: boolean;
   batteryV: number | null;
   pid: PidParams;
   selectedPresetId: string;
+  lightsPopoverOpen: boolean;
   pidPopoverOpen: boolean;
   presetDropdownOpen: boolean;
   guideModalOpen: boolean;
@@ -40,16 +42,18 @@ const state: UiState = {
   currentView: "PREFLIGHT",
   preflightTargetMode: "STOP",
   mode: "STOP",
-  pwmLimit: 50,
+  pwmLimit: 80,
   sensors: [0, 0, 0, 0, 0],
   lineError: 0,
   motorLeft: 0,
   motorRight: 0,
   ledFront: false,
   ledRear: false,
+  ledStrobe: false,
   batteryV: null,
   pid: { kp: 35.0, ki: 0.5, kd: 14.0 },
   selectedPresetId: "balanced",
+  lightsPopoverOpen: false,
   pidPopoverOpen: false,
   presetDropdownOpen: false,
   guideModalOpen: false,
@@ -78,6 +82,12 @@ const hudWsDot = getElement<HTMLElement>("hud-ws-dot");
 const hudWsLabel = getElement<HTMLElement>("hud-ws-label");
 const hudBatteryVal = getElement<HTMLElement>("hud-battery-val");
 const btnEmergencyStop = getElement<HTMLButtonElement>("btn-emergency-stop");
+const btnPortraitToAuto = getElement<HTMLButtonElement>("btn-portrait-to-auto");
+const btnPortraitToStop = getElement<HTMLButtonElement>("btn-portrait-to-stop");
+
+const cockpitMainGrid = getElement<HTMLElement>("cockpit-main-grid");
+const zoneThrottle = getElement<HTMLElement>("zone-throttle");
+const zoneSteering = getElement<HTMLElement>("zone-steering");
 
 const padThrottleContainer = getElement<HTMLElement>("pad-throttle-container");
 const btnForward = getElement<HTMLButtonElement>("btn-throttle-forward");
@@ -94,15 +104,30 @@ const telemetryError = getElement<HTMLElement>("telemetry-error");
 const telemetryMotorL = getElement<HTMLElement>("telemetry-motor-l");
 const telemetryMotorR = getElement<HTMLElement>("telemetry-motor-r");
 
+const autoSpeedBadge = getElement<HTMLElement>("auto-speed-badge");
 const pwmSliderTrack = getElement<HTMLElement>("pwm-slider-track");
 const pwmSliderFill = getElement<HTMLElement>("pwm-slider-fill");
 const pwmSliderThumb = getElement<HTMLElement>("pwm-slider-thumb");
 const pwmLimitReadout = getElement<HTMLElement>("pwm-limit-readout");
 
+const btnLightsToggle = getElement<HTMLButtonElement>("btn-lights-toggle");
+const lightsSummaryBadge = getElement<HTMLElement>("lights-summary-badge");
+const lightsChevron = getElement<HTMLElement>("lights-chevron");
+const lightsPopover = getElement<HTMLElement>("lights-popover");
+const lightsPopoverStatus = getElement<HTMLElement>("lights-popover-status");
+const btnLightsAllOff = getElement<HTMLButtonElement>("btn-lights-all-off");
+const btnLightsAllOn = getElement<HTMLButtonElement>("btn-lights-all-on");
+const btnLightsClose = getElement<HTMLButtonElement>("btn-lights-close");
+
 const btnLedFront = getElement<HTMLButtonElement>("btn-led-front");
+const labelLedFront = getElement<HTMLElement>("label-led-front");
 const dotLedFront = getElement<HTMLElement>("dot-led-front");
 const btnLedRear = getElement<HTMLButtonElement>("btn-led-rear");
+const labelLedRear = getElement<HTMLElement>("label-led-rear");
 const dotLedRear = getElement<HTMLElement>("dot-led-rear");
+const btnLedStrobe = getElement<HTMLButtonElement>("btn-led-strobe");
+const labelLedStrobe = getElement<HTMLElement>("label-led-strobe");
+const dotLedStrobe = getElement<HTMLElement>("dot-led-strobe");
 
 const btnPidToggle = getElement<HTMLButtonElement>("btn-pid-toggle");
 const pidSummaryBadge = getElement<HTMLElement>("pid-summary-badge");
@@ -197,6 +222,18 @@ function renderConnectionState(conn: ConnectionState): void {
   }
 }
 
+function syncOrientationAndLayout(): void {
+  const isManual = state.mode === "MANUAL";
+  const needsLandscape = state.currentView === "COCKPIT" && isManual;
+  document.body.classList.toggle("requires-landscape", needsLandscape);
+
+  zoneThrottle.hidden = !isManual;
+  zoneSteering.hidden = !isManual;
+  cockpitMainGrid.classList.toggle("is-manual-layout", isManual);
+  cockpitMainGrid.classList.toggle("is-auto-layout", !isManual);
+  autoSpeedBadge.hidden = state.mode !== "AUTO";
+}
+
 function setRobotMode(targetMode: RobotMode, sendToRobot = true): void {
   if (state.mode !== targetMode) {
     thumbController.resetAll();
@@ -217,6 +254,7 @@ function setRobotMode(targetMode: RobotMode, sendToRobot = true): void {
   const isManual = targetMode === "MANUAL";
   padThrottleContainer.classList.toggle("pad-zone-standby", !isManual);
   padSteeringContainer.classList.toggle("pad-zone-standby", !isManual);
+  syncOrientationAndLayout();
 
   const modeLabelMap: Record<RobotMode, string> = {
     STOP: "Berhenti (STOP)",
@@ -346,17 +384,39 @@ function setPwmLimit(value: number, sendToRobot: boolean): void {
   }
 }
 
-function renderLedState(front: boolean, rear: boolean): void {
+function renderLedState(front: boolean, rear: boolean, strobe: boolean): void {
   state.ledFront = front;
   state.ledRear = rear;
+  state.ledStrobe = strobe;
 
   btnLedFront.classList.toggle("is-led-on", front);
   btnLedFront.setAttribute("aria-pressed", String(front));
+  labelLedFront.textContent = front ? "HIDUP" : "MATI";
   dotLedFront.style.backgroundColor = front ? "#FAF9F5" : "#B8B5AA";
 
   btnLedRear.classList.toggle("is-led-on", rear);
   btnLedRear.setAttribute("aria-pressed", String(rear));
+  labelLedRear.textContent = rear ? "HIDUP" : "MATI";
   dotLedRear.style.backgroundColor = rear ? "#FAF9F5" : "#B8B5AA";
+
+  btnLedStrobe.classList.toggle("is-active", strobe);
+  btnLedStrobe.setAttribute("aria-pressed", String(strobe));
+  labelLedStrobe.textContent = strobe ? "AKTIF" : "MATI";
+  dotLedStrobe.style.backgroundColor = strobe ? "#FAF9F5" : "#B8B5AA";
+
+  const activeCount = Number(front) + Number(rear) + Number(strobe);
+  lightsSummaryBadge.textContent = `${activeCount}/3 Aktif`;
+  lightsPopoverStatus.textContent = `${activeCount}/3 Menyala`;
+  btnLightsToggle.classList.toggle(
+    "is-led-on",
+    !state.lightsPopoverOpen && activeCount > 0
+  );
+}
+
+function sendLedCommand(front: boolean, rear: boolean, strobe: boolean): void {
+  ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
+  renderLedState(front, rear, strobe);
+  socket.send({ type: "led", front, rear, strobe });
 }
 
 function updatePidSummaryBadge(pid: PidParams): void {
@@ -403,10 +463,15 @@ function applyTelemetry(msg: TelemetryMessage): void {
   renderSensorArray(msg.sensors, msg.line_error);
   renderMotorReadouts(msg.motor_left, msg.motor_right);
 
-  if (msg.led_front === state.ledFront && msg.led_rear === state.ledRear) {
+  const nextStrobe = msg.led_strobe ?? false;
+  if (
+    msg.led_front === state.ledFront &&
+    msg.led_rear === state.ledRear &&
+    nextStrobe === state.ledStrobe
+  ) {
     ledSyncLockUntil = 0;
   } else if (now >= ledSyncLockUntil) {
-    renderLedState(msg.led_front, msg.led_rear);
+    renderLedState(msg.led_front, msg.led_rear, nextStrobe);
   }
 
   renderBattery(msg.battery_v);
@@ -480,11 +545,34 @@ function bindPreflightEvents(): void {
 
   btnBackPreflight.addEventListener("click", () => {
     triggerEmergencyStop();
+    closeLightsPopover();
     closePidPopover();
     viewCockpit.classList.add("is-hidden");
     viewPreflight.classList.remove("is-hidden");
     state.currentView = "PREFLIGHT";
+    syncOrientationAndLayout();
   });
+}
+
+function openLightsPopover(): void {
+  closePidPopover();
+  state.lightsPopoverOpen = true;
+  lightsPopover.hidden = false;
+  btnLightsToggle.setAttribute("aria-expanded", "true");
+  btnLightsToggle.classList.remove("is-led-on");
+  btnLightsToggle.classList.add("is-active");
+  lightsChevron.classList.add("is-open");
+}
+
+function closeLightsPopover(): void {
+  state.lightsPopoverOpen = false;
+  lightsPopover.hidden = true;
+  btnLightsToggle.setAttribute("aria-expanded", "false");
+  btnLightsToggle.classList.remove("is-active");
+  lightsChevron.classList.remove("is-open");
+  const activeCount =
+    Number(state.ledFront) + Number(state.ledRear) + Number(state.ledStrobe);
+  btnLightsToggle.classList.toggle("is-led-on", activeCount > 0);
 }
 
 function bindHudAndUtilityEvents(): void {
@@ -502,18 +590,64 @@ function bindHudAndUtilityEvents(): void {
     triggerEmergencyStop();
   });
 
+  btnPortraitToAuto.addEventListener("click", () => {
+    setRobotMode("AUTO", true);
+  });
+
+  btnPortraitToStop.addEventListener("click", () => {
+    triggerEmergencyStop();
+  });
+
+  btnLightsToggle.addEventListener("click", () => {
+    if (state.lightsPopoverOpen) {
+      closeLightsPopover();
+    } else {
+      openLightsPopover();
+    }
+  });
+
+  btnLightsClose.addEventListener("click", () => {
+    closeLightsPopover();
+  });
+
   btnLedFront.addEventListener("click", () => {
-    const nextFront = !state.ledFront;
-    ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
-    renderLedState(nextFront, state.ledRear);
-    socket.send({ type: "led", front: nextFront, rear: state.ledRear });
+    sendLedCommand(!state.ledFront, state.ledRear, state.ledStrobe);
   });
 
   btnLedRear.addEventListener("click", () => {
-    const nextRear = !state.ledRear;
-    ledSyncLockUntil = Date.now() + TELEMETRY_SYNC_LOCK_MS;
-    renderLedState(state.ledFront, nextRear);
-    socket.send({ type: "led", front: state.ledFront, rear: nextRear });
+    sendLedCommand(state.ledFront, !state.ledRear, state.ledStrobe);
+  });
+
+  btnLedStrobe.addEventListener("click", () => {
+    sendLedCommand(state.ledFront, state.ledRear, !state.ledStrobe);
+  });
+
+  btnLightsAllOff.addEventListener("click", () => {
+    sendLedCommand(false, false, false);
+  });
+
+  btnLightsAllOn.addEventListener("click", () => {
+    sendLedCommand(true, true, true);
+  });
+
+  window.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Escape" && state.lightsPopoverOpen) {
+      closeLightsPopover();
+    }
+  });
+
+  document.addEventListener("pointerdown", (e: PointerEvent) => {
+    if (!state.lightsPopoverOpen) {
+      return;
+    }
+    const target = e.target as Node | null;
+    if (
+      target &&
+      !lightsPopover.contains(target) &&
+      !btnLightsToggle.contains(target)
+    ) {
+      closeLightsPopover();
+    }
   });
 }
 
@@ -623,6 +757,7 @@ function togglePresetDropdown(forceOpen?: boolean): void {
 }
 
 function openPidPopover(): void {
+  closeLightsPopover();
   state.pidPopoverOpen = true;
   pidPopover.hidden = false;
   btnPidToggle.setAttribute("aria-expanded", "true");
@@ -775,7 +910,7 @@ function bindFullscreenEvents(): void {
         const orientation = screen.orientation as ScreenOrientation & {
           lock?: (mode: string) => Promise<void>;
         };
-        if (orientation?.lock) {
+        if (orientation?.lock && state.currentView === "COCKPIT" && state.mode === "MANUAL") {
           await orientation.lock("landscape").catch(() => undefined);
         }
       } else if (document.exitFullscreen) {
@@ -805,7 +940,7 @@ bindPwmSliderEvents();
 bindPidPopoverEvents();
 bindFullscreenEvents();
 setRobotMode("STOP", false);
-setPwmLimit(50, false);
-renderLedState(false, false);
+setPwmLimit(80, false);
+renderLedState(false, false, false);
 renderBattery(null);
 socket.connect();

@@ -43,6 +43,7 @@ impl RobotMode {
 pub enum LedTarget {
     Front,
     Rear,
+    Strobe,
 }
 
 #[derive(Debug)]
@@ -52,7 +53,7 @@ pub enum ClientMessage {
     Move { linear: f32, angular: f32 },
     PwmLimit { value: u8 },
     LedSingle { target: LedTarget, state: bool },
-    LedBoth { front: bool, rear: bool },
+    LedGroup { front: bool, rear: bool, strobe: Option<bool> },
     Pid { kp: f32, ki: f32, kd: f32 },
 }
 
@@ -114,11 +115,17 @@ impl ClientMessage {
                     obj.get("front").and_then(|v| v.as_bool()),
                     obj.get("rear").and_then(|v| v.as_bool()),
                 ) {
-                    return Ok(Self::LedBoth { front, rear });
+                    let strobe = obj.get("strobe").and_then(|v| v.as_bool());
+                    return Ok(Self::LedGroup {
+                        front,
+                        rear,
+                        strobe,
+                    });
                 }
                 let target = match obj.get("target").and_then(|v| v.as_str()) {
                     Some("front") => LedTarget::Front,
                     Some("rear") => LedTarget::Rear,
+                    Some("strobe") => LedTarget::Strobe,
                     _ => return Err("field led.target/front/rear invalid"),
                 };
                 let state = obj
@@ -159,6 +166,7 @@ pub struct TelemetryMessage {
     pub motor_right: i16,
     pub led_front: bool,
     pub led_rear: bool,
+    pub led_strobe: bool,
     pub battery_v: f32,
     pub pid: PidParams,
 }
@@ -172,6 +180,7 @@ pub struct RobotState {
     pub pwm_limit: u8,
     pub led_front: bool,
     pub led_rear: bool,
+    pub led_strobe: bool,
     pub pid_params: PidParams,
     pub sensors: [u8; 5],
     pub error: f32,
@@ -191,6 +200,7 @@ impl Default for RobotState {
             pwm_limit: DEFAULT_PWM_LIMIT as u8,
             led_front: false,
             led_rear: false,
+            led_strobe: false,
             pid_params: PidParams::default(),
             sensors: [0; 5],
             error: 0.0,
@@ -215,6 +225,26 @@ impl RobotState {
             info!("[MODE] {} -> STOP ({})", prev.label(), reason);
         } else {
             info!("[SAFE] E-STOP aktif ({})", reason);
+        }
+    }
+
+    pub fn toggle_auto_from_button(&mut self) {
+        if self.mode == RobotMode::Auto {
+            self.force_stop("Tombol fisik ditekan");
+            return;
+        }
+        let prev = self.mode;
+        self.manual_linear = 0.0;
+        self.manual_angular = 0.0;
+        self.last_manual_cmd = None;
+        self.watchdog_tripped = false;
+        self.pwm_left = 0;
+        self.pwm_right = 0;
+        self.mode = RobotMode::Auto;
+        if prev != RobotMode::Stop {
+            info!("[MODE] {} -> STOP -> AUTO (tombol fisik)", prev.label());
+        } else {
+            info!("[MODE] STOP -> AUTO (tombol fisik)");
         }
     }
 
@@ -297,10 +327,23 @@ impl RobotState {
                             );
                         }
                     }
+                    LedTarget::Strobe => {
+                        if self.led_strobe != state {
+                            self.led_strobe = state;
+                            info!(
+                                "[LED] Strobo Biru -> {}",
+                                if state { "HIDUP" } else { "MATI" }
+                            );
+                        }
+                    }
                 }
                 false
             }
-            ClientMessage::LedBoth { front, rear } => {
+            ClientMessage::LedGroup {
+                front,
+                rear,
+                strobe,
+            } => {
                 if self.led_front != front {
                     self.led_front = front;
                     info!(
@@ -314,6 +357,15 @@ impl RobotState {
                         "[LED] Lampu Belakang -> {}",
                         if rear { "HIDUP" } else { "MATI" }
                     );
+                }
+                if let Some(st) = strobe {
+                    if self.led_strobe != st {
+                        self.led_strobe = st;
+                        info!(
+                            "[LED] Strobo Biru -> {}",
+                            if st { "HIDUP" } else { "MATI" }
+                        );
+                    }
                 }
                 false
             }
@@ -375,6 +427,7 @@ impl RobotState {
             motor_right: self.pwm_right,
             led_front: self.led_front,
             led_rear: self.led_rear,
+            led_strobe: self.led_strobe,
             battery_v: self.battery_v,
             pid: self.pid_params,
         }

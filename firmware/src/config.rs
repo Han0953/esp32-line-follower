@@ -9,6 +9,14 @@ pub const PIN_SENSORS: [u8; 5] = [16, 17, 18, 19, 21];
 
 pub const PIN_LED_FRONT: u8 = 22;
 pub const PIN_LED_REAR: u8 = 23;
+pub const PIN_LED_STROBE_LEFT: u8 = 13;
+pub const PIN_LED_STROBE_RIGHT: u8 = 4;
+
+// Input-only GPIO35 relies on the 3-pin button module's onboard pull resistor (supply VCC with 3.3V).
+// Set false if your specific 3-pin button module outputs HIGH when pressed.
+pub const PIN_MODE_BUTTON: u8 = 35;
+pub const BUTTON_ACTIVE_LOW: bool = true;
+pub const BUTTON_DEBOUNCE_MS: u64 = 50;
 
 // ADC1_CH6 avoids ADC2 conflict with the Wi-Fi radio.
 pub const PIN_BATTERY_ADC: u8 = 34;
@@ -33,7 +41,8 @@ pub const BATTERY_SAMPLE_CYCLES: u32 = 20;
 pub const WATCHDOG_TIMEOUT_MS: u64 = 400;
 pub const LINE_LOST_TIMEOUT_MS: u64 = 800;
 
-pub const DEFAULT_PWM_LIMIT: f32 = 50.0;
+pub const DEFAULT_PWM_LIMIT: f32 = 80.0;
+pub const AUTO_CURVE_SPEED_DROP: f32 = 0.25;
 pub const DEFAULT_PID_KP: f32 = 35.0;
 pub const DEFAULT_PID_KI: f32 = 0.5;
 pub const DEFAULT_PID_KD: f32 = 14.0;

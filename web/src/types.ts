@@ -12,7 +12,7 @@ export type ClientMessage =
   | { type: "stop" }
   | { type: "move"; throttle: number; steering: number }
   | { type: "pwm_limit"; value: number }
-  | { type: "led"; front: boolean; rear: boolean }
+  | { type: "led"; front: boolean; rear: boolean; strobe: boolean }
   | { type: "pid"; kp: number; ki: number; kd: number };
 
 export type SensorTuple = [number, number, number, number, number];
@@ -27,6 +27,7 @@ export interface TelemetryMessage {
   motor_right: number;
   led_front: boolean;
   led_rear: boolean;
+  led_strobe: boolean;
   battery_v: number;
   pid: PidParams;
 }
@@ -94,6 +95,7 @@ export function isTelemetryMessage(value: unknown): value is TelemetryMessage {
     typeof value.motor_right === "number" &&
     typeof value.led_front === "boolean" &&
     typeof value.led_rear === "boolean" &&
+    (typeof value.led_strobe === "boolean" || value.led_strobe === undefined) &&
     typeof value.battery_v === "number" &&
     typeof pid.kp === "number" &&
     typeof pid.ki === "number" &&

@@ -13,15 +13,16 @@ use esp_idf_svc::hal::adc::attenuation;
 use esp_idf_svc::hal::adc::oneshot::config::{AdcChannelConfig, Calibration};
 use esp_idf_svc::hal::adc::oneshot::{AdcChannelDriver, AdcDriver};
 use esp_idf_svc::hal::delay::FreeRtos;
-use esp_idf_svc::hal::gpio::PinDriver;
+use esp_idf_svc::hal::gpio::{PinDriver, Pull};
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use log::{info, warn};
 
 use crate::config::{
-    BATTERY_DIVIDER_RATIO, BATTERY_SAMPLE_CYCLES, CONTROL_LOOP_DT_MS, CONTROL_LOOP_DT_SEC,
-    PID_INTEGRAL_MAX, PIN_BATTERY_ADC, PIN_LED_FRONT, PIN_LED_REAR, PIN_MOTOR_ENA, PIN_MOTOR_ENB,
-    PIN_MOTOR_IN1, PIN_MOTOR_IN2, PIN_MOTOR_IN3, PIN_MOTOR_IN4, PIN_SENSORS,
+    BATTERY_DIVIDER_RATIO, BATTERY_SAMPLE_CYCLES, BUTTON_ACTIVE_LOW, BUTTON_DEBOUNCE_MS,
+    CONTROL_LOOP_DT_MS, CONTROL_LOOP_DT_SEC, PID_INTEGRAL_MAX, PIN_BATTERY_ADC, PIN_LED_FRONT,
+    PIN_LED_REAR, PIN_LED_STROBE_LEFT, PIN_LED_STROBE_RIGHT, PIN_MODE_BUTTON, PIN_MOTOR_ENA,
+    PIN_MOTOR_ENB, PIN_MOTOR_IN1, PIN_MOTOR_IN2, PIN_MOTOR_IN3, PIN_MOTOR_IN4, PIN_SENSORS,
     TELEMETRY_INTERVAL_MS,
 };
 use crate::motor::{classify_motion, mix_manual, MotorDriver};
@@ -35,7 +36,7 @@ fn main() -> anyhow::Result<()> {
     esp_idf_svc::log::EspLogger::initialize_default();
 
     info!(
-        "[BOOT] ESP32 Line Follower Firmware dimulai (115200 bps) | Motor=[ENA:{},IN1:{},IN2:{},IN3:{},IN4:{},ENB:{}] | IR={:?} | LED=[F:{},R:{}] | BAT=GPIO{}",
+        "[BOOT] ESP32 Line Follower Firmware dimulai (115200 bps) | Motor=[ENA:{},IN1:{},IN2:{},IN3:{},IN4:{},ENB:{}] | IR={:?} | LED=[F:{},R:{},SL:{},SR:{}] | BTN=GPIO{} | BAT=GPIO{}",
         PIN_MOTOR_ENA,
         PIN_MOTOR_IN1,
         PIN_MOTOR_IN2,
@@ -45,6 +46,9 @@ fn main() -> anyhow::Result<()> {
         PIN_SENSORS,
         PIN_LED_FRONT,
         PIN_LED_REAR,
+        PIN_LED_STROBE_LEFT,
+        PIN_LED_STROBE_RIGHT,
+        PIN_MODE_BUTTON,
         PIN_BATTERY_ADC
     );
 
@@ -85,8 +89,14 @@ fn main() -> anyhow::Result<()> {
 
     let mut led_front_pin = PinDriver::output(peripherals.pins.gpio22)?;
     let mut led_rear_pin = PinDriver::output(peripherals.pins.gpio23)?;
+    let mut led_strobe_left_pin = PinDriver::output(peripherals.pins.gpio13)?;
+    let mut led_strobe_right_pin = PinDriver::output(peripherals.pins.gpio4)?;
     led_front_pin.set_low()?;
     led_rear_pin.set_low()?;
+    led_strobe_left_pin.set_low()?;
+    led_strobe_right_pin.set_low()?;
+
+    let mode_button_pin = PinDriver::input(peripherals.pins.gpio35, Pull::Floating)?;
 
     let adc1 = AdcDriver::new(peripherals.adc1)?;
     let adc_cfg = AdcChannelConfig {
@@ -122,6 +132,20 @@ fn main() -> anyhow::Result<()> {
     let mut prev_motion: &'static str = "BERHENTI";
     let mut prev_led_front = false;
     let mut prev_led_rear = false;
+    let mut prev_strobe_left = false;
+    let mut prev_strobe_right = false;
+    let mut strobe_tick: u8 = 0;
+
+    // Sample initial button level at boot so a held/inverted pin never auto-starts AUTO on power-up.
+    let initial_btn_pressed = if BUTTON_ACTIVE_LOW {
+        mode_button_pin.is_low()
+    } else {
+        mode_button_pin.is_high()
+    };
+    let mut btn_last_raw = initial_btn_pressed;
+    let mut btn_stable_pressed = initial_btn_pressed;
+    let mut btn_changed_at = Instant::now();
+
     let mut last_tick = Instant::now() - Duration::from_millis(u64::from(CONTROL_LOOP_DT_MS));
     let mut cycle_count: u32 = 0;
     let mut filtered_bat_v: f32 = 0.0;
@@ -133,6 +157,24 @@ fn main() -> anyhow::Result<()> {
             .as_secs_f32()
             .clamp(0.002, CONTROL_LOOP_DT_SEC * 5.0);
         last_tick = now;
+
+        let raw_btn_pressed = if BUTTON_ACTIVE_LOW {
+            mode_button_pin.is_low()
+        } else {
+            mode_button_pin.is_high()
+        };
+        if raw_btn_pressed != btn_last_raw {
+            btn_last_raw = raw_btn_pressed;
+            btn_changed_at = now;
+        } else if raw_btn_pressed != btn_stable_pressed
+            && now.duration_since(btn_changed_at) >= Duration::from_millis(BUTTON_DEBOUNCE_MS)
+        {
+            btn_stable_pressed = raw_btn_pressed;
+            if btn_stable_pressed {
+                let mut state = lock_state(&shared_state);
+                state.toggle_auto_from_button();
+            }
+        }
 
         let track_loss = {
             let mut state = lock_state(&shared_state);
@@ -154,7 +196,7 @@ fn main() -> anyhow::Result<()> {
         }
         cycle_count = cycle_count.wrapping_add(1);
 
-        let (mode, linear, angular, pwm_limit, pid_params, led_front, led_rear) = {
+        let (mode, linear, angular, pwm_limit, pid_params, led_front, led_rear, led_strobe) = {
             let mut state = lock_state(&shared_state);
             state.sensors = sensor_sample.raw;
             state.error = sensor_sample.line_error;
@@ -167,6 +209,7 @@ fn main() -> anyhow::Result<()> {
                 state.pid_params,
                 state.led_front,
                 state.led_rear,
+                state.led_strobe,
             )
         };
 
@@ -185,6 +228,36 @@ fn main() -> anyhow::Result<()> {
                 led_rear_pin.set_low()?;
             }
             prev_led_rear = led_rear;
+        }
+
+        let (want_strobe_left, want_strobe_right) = if led_strobe {
+            let pattern = match strobe_tick {
+                0..=4 | 10..=14 => (true, false),
+                20..=24 | 30..=34 => (false, true),
+                _ => (false, false),
+            };
+            strobe_tick = (strobe_tick + 1) % 40;
+            pattern
+        } else {
+            strobe_tick = 0;
+            (false, false)
+        };
+
+        if want_strobe_left != prev_strobe_left {
+            if want_strobe_left {
+                led_strobe_left_pin.set_high()?;
+            } else {
+                led_strobe_left_pin.set_low()?;
+            }
+            prev_strobe_left = want_strobe_left;
+        }
+        if want_strobe_right != prev_strobe_right {
+            if want_strobe_right {
+                led_strobe_right_pin.set_high()?;
+            } else {
+                led_strobe_right_pin.set_low()?;
+            }
+            prev_strobe_right = want_strobe_right;
         }
 
         if mode != prev_mode {

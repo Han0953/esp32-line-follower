@@ -49,6 +49,10 @@ impl PidController {
         let dt_safe = dt.max(1e-4);
         let limit = pwm_limit.clamp(0.0, 100.0);
 
+        // Adapt base speed in AUTO mode: full speed on straights, reduced speed on sharp curves.
+        let curve_ratio = (error.abs() / 2.0).clamp(0.0, 1.0);
+        let base_pwm = limit * (1.0 - config::AUTO_CURVE_SPEED_DROP * curve_ratio);
+
         // Clamp accumulated integral to prevent windup on sharp turns.
         self.integral =
             (self.integral + error * dt_safe).clamp(-self.integral_max, self.integral_max);
@@ -59,8 +63,8 @@ impl PidController {
         self.prev_error = error;
 
         let u = p_term + i_term + d_term;
-        let left = (limit + u).clamp(-limit, limit);
-        let right = (limit - u).clamp(-limit, limit);
+        let left = (base_pwm + u).clamp(-limit, limit);
+        let right = (base_pwm - u).clamp(-limit, limit);
         (left, right)
     }
 }

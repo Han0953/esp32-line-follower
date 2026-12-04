@@ -17,26 +17,75 @@
     />
     <link
       rel="manifest"
-      href="data:application/manifest+json,%7B%22name%22%3A%22ESP32%20Line%20Follower%22%2C%22short_name%22%3A%22LF%20Robot%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%23F3F2EE%22%2C%22theme_color%22%3A%22%23F3F2EE%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%253D'http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg'%2520viewBox%253D'0%25200%252064%252064'%253E%253Crect%2520width%253D'64'%2520height%253D'64'%2520rx%253D'14'%2520fill%253D'%252316171A'%252F%253E%253Ccircle%2520cx%253D'32'%2520cy%253D'32'%2520r%253D'16'%2520fill%253D'none'%2520stroke%252Dwidth%253D'6'%2520stroke%253D'%2523FAF9F5'%252F%253E%253Ccircle%2520cx%253D'32'%2520cy%253D'32'%2520r%253D'5'%2520fill%253D'%2523D9381E'%252F%253E%253C%252Fsvg%253E%22%2C%22sizes%2522%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D"
+      href="data:application/manifest+json,%7B%22name%22%3A%22ESP32%20Line%20Follower%22%2C%22short_name%22%3A%22LF%20Robot%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22any%22%2C%22background_color%22%3A%22%23F3F2EE%22%2C%22theme_color%22%3A%22%23F3F2EE%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%253D'http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg'%2520viewBox%253D'0%25200%252064%252064'%253E%253Crect%2520width%253D'64'%2520height%253D'64'%2520rx%253D'14'%2520fill%253D'%252316171A'%252F%253E%253Ccircle%2520cx%253D'32'%2520cy%253D'32'%2520r%253D'16'%2520fill%253D'none'%2520stroke%252Dwidth%253D'6'%2520stroke%253D'%2523FAF9F5'%252F%253E%253Ccircle%2520cx%253D'32'%2520cy%253D'32'%2520r%253D'5'%2520fill%253D'%2523D9381E'%252F%253E%253C%252Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D"
     />
   </head>
   <body>
-    <!-- Portrait Orientation Guard -->
+    <!-- Portrait Orientation Guard (Hanya aktif saat mode MANUAL dalam posisi portrait) -->
     <aside
       id="portrait-guard"
       aria-live="polite"
       class="flex-col items-center justify-center p-6 text-center"
     >
-      <div class="surface-panel max-w-sm rounded-xl p-6 flex flex-col items-center gap-3">
-        <div
-          class="surface-recessed w-14 h-14 rounded-lg flex items-center justify-center text-[#1E40AF]"
-          data-icon="icon-rotate-phone"
-          data-icon-size="28"
-        ></div>
-        <h2 class="type-start-title m-0">Putar HP ke Landscape</h2>
-        <p class="text-xs text-[#555760] m-0 leading-relaxed">
-          Kontrol robot hanya bisa dipakai dalam posisi layar mendatar.
-        </p>
+      <div class="surface-panel w-full max-w-sm rounded-xl p-6 flex flex-col items-center gap-4">
+        <div class="surface-recessed rotate-stage rounded-xl" aria-hidden="true">
+          <div class="rotate-target-outline"></div>
+          <svg
+            class="rotate-phone-device"
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="#FAF9F5" />
+            <line x1="10" y1="5.5" x2="14" y2="5.5" />
+            <circle cx="12" cy="18.5" r="0.9" fill="currentColor" />
+          </svg>
+          <svg
+            class="rotate-arrow-cue"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 0 0-9-9" />
+            <path d="M15 3h-3v3" />
+          </svg>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <h2 class="type-start-title m-0">Putar HP ke Landscape</h2>
+          <p class="text-xs text-[#555760] m-0 leading-relaxed">
+            Kontrol manual dua jempol membutuhkan layar mendatar. Mode Otomatis dan STOP tetap bisa digunakan dalam posisi berdiri.
+          </p>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-2 pt-1">
+          <button
+            id="btn-portrait-to-auto"
+            type="button"
+            class="tactile-keycap is-active rounded-md py-2.5 px-3 flex items-center justify-center gap-1.5"
+          >
+            <span data-icon="icon-auto" data-icon-size="15"></span>
+            <span class="type-btn-label">Otomatis</span>
+          </button>
+          <button
+            id="btn-portrait-to-stop"
+            type="button"
+            class="tactile-keycap is-stop-mode rounded-md py-2.5 px-3 flex items-center justify-center gap-1.5"
+          >
+            <span data-icon="icon-stop" data-icon-size="15"></span>
+            <span class="type-btn-label">STOP</span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -205,37 +254,37 @@
           <div class="flex items-start gap-2.5">
             <span data-icon="icon-manual" data-icon-size="16" class="text-[#1E40AF] shrink-0 mt-0.5"></span>
             <div>
-              <strong>Mode Manual:</strong> Gunakan jempol kiri untuk maju/mundur dan jempol kanan untuk belok kiri/kanan. Saat tombol dilepas, robot otomatis berhenti.
+              <strong>Mode Manual (Landscape):</strong> Gunakan jempol kiri untuk maju/mundur dan jempol kanan untuk belok kiri/kanan. Saat tombol dilepas, robot otomatis berhenti.
             </div>
           </div>
           <div class="flex items-start gap-2.5">
             <span data-icon="icon-auto" data-icon-size="16" class="text-[#1E40AF] shrink-0 mt-0.5"></span>
             <div>
-              <strong>Mode Otomatis:</strong> Robot berjalan mengikuti jalur garis hitam memakai 5 sensor di bagian bawah.
+              <strong>Mode Otomatis (Portrait / Landscape):</strong> Robot mengikuti garis hitam dengan kecepatan adaptif (cepat di lurus, melambat di tikungan). Bisa juga diaktifkan langsung lewat tombol fisik di robot.
             </div>
           </div>
           <div class="flex items-start gap-2.5">
-            <span data-icon="icon-sliders" data-icon-size="16" class="text-[#16171A] shrink-0 mt-0.5"></span>
+            <span data-icon="icon-lights" data-icon-size="16" class="text-[#15803D] shrink-0 mt-0.5"></span>
             <div>
-              <strong>Kecepatan &amp; PID:</strong> Geser slider untuk membatasi kecepatan motor, dan buka menu <strong>Atur PID</strong> jika gerakan belok di mode otomatis kurang halus.
+              <strong>Lampu &amp; PID:</strong> Buka menu <strong>Lampu</strong> untuk mengatur Lampu Depan, Belakang, dan Strobo Biru, serta <strong>Atur PID</strong> dan slider batas kecepatan.
             </div>
           </div>
           <div class="flex items-start gap-2.5">
             <span data-icon="icon-stop" data-icon-size="16" class="text-[#D9381E] shrink-0 mt-0.5"></span>
             <div>
-              <strong>Tombol STOP:</strong> Tekan kapan saja untuk langsung mematikan kedua motor.
+              <strong>Tombol STOP:</strong> Tekan kapan saja di layar (atau tekan tombol fisik saat mode Otomatis) untuk langsung mematikan kedua motor.
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- View 2: Dashboard Kontrol Utama (Landscape) -->
+    <!-- View 2: Dashboard Kontrol Utama (Adaptif: Portrait/Landscape untuk Auto/STOP, Landscape untuk Manual) -->
     <main id="view-cockpit" class="view-screen is-hidden cockpit-shell" aria-label="Dashboard Kontrol">
       <!-- Top HUD Bar -->
       <header class="surface-panel rounded-lg hud-bar-grid">
         <!-- Kiri: Kembali, Status Koneksi, Baterai -->
-        <div class="flex items-center gap-2 min-w-0">
+        <div class="hud-left flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             id="btn-back-preflight"
             type="button"
@@ -246,7 +295,7 @@
             <span class="hidden sm:inline text-xs font-semibold">Kembali</span>
           </button>
 
-          <div class="surface-recessed rounded px-2.5 h-8 flex items-center gap-1.5 shrink-0">
+          <div class="surface-recessed rounded px-2 h-8 flex items-center gap-1.5 shrink-0">
             <span id="hud-ws-dot" class="w-2 h-2 rounded-full bg-[#D9381E]"></span>
             <span data-icon="icon-wifi" data-icon-size="14"></span>
             <span id="hud-ws-label" class="tabular-nums text-xs font-bold text-[#D9381E]">
@@ -254,7 +303,7 @@
             </span>
           </div>
 
-          <div class="surface-recessed rounded px-2.5 h-8 flex items-center gap-1.5 shrink-0">
+          <div class="surface-recessed rounded px-2 h-8 flex items-center gap-1.5 shrink-0">
             <span data-icon="icon-battery" data-icon-size="14"></span>
             <span id="hud-battery-val" class="tabular-nums text-xs font-bold text-[#16171A]">
               --.- V
@@ -264,14 +313,14 @@
 
         <!-- Tengah: Pilihan Mode [Manual | Otomatis] -->
         <nav
-          class="surface-recessed rounded-md p-1 flex items-center gap-1"
+          class="hud-mode surface-recessed rounded-md p-1 grid grid-cols-2 gap-1"
           aria-label="Mode Robot"
         >
           <button
             type="button"
             data-mode-btn="MANUAL"
             aria-pressed="false"
-            class="tactile-keycap rounded px-3 h-7 flex items-center gap-1.5"
+            class="tactile-keycap rounded px-3 h-7 flex items-center justify-center gap-1.5"
           >
             <span data-icon="icon-manual" data-icon-size="14"></span>
             <span class="type-btn-label">Manual</span>
@@ -280,7 +329,7 @@
             type="button"
             data-mode-btn="AUTO"
             aria-pressed="false"
-            class="tactile-keycap rounded px-3 h-7 flex items-center gap-1.5"
+            class="tactile-keycap rounded px-3 h-7 flex items-center justify-center gap-1.5"
           >
             <span data-icon="icon-auto" data-icon-size="14"></span>
             <span class="type-btn-label">Otomatis</span>
@@ -288,7 +337,7 @@
         </nav>
 
         <!-- Kanan: 1 Tombol Layar Penuh & 1 Tombol STOP -->
-        <div class="flex items-center justify-end gap-2 min-w-0">
+        <div class="hud-right flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
           <button
             id="btn-fullscreen-hud"
             type="button"
@@ -312,11 +361,12 @@
         </div>
       </header>
 
-      <!-- 3 Kolom Utama (27% Kiri | 46% Tengah | 27% Kanan) -->
-      <div class="cockpit-main-grid">
-        <!-- ZONA KIRI (27%): Maju / Mundur -->
+      <!-- Grid Utama: 3 Kolom saat MANUAL, 1 Kolom Terpusat saat AUTO/STOP -->
+      <div id="cockpit-main-grid" class="cockpit-main-grid is-auto-layout">
+        <!-- ZONA KIRI (Khusus Mode Manual): Maju / Mundur -->
         <section
           id="zone-throttle"
+          hidden
           class="surface-panel rounded-lg p-2 flex flex-col justify-between gap-2 min-h-0"
           aria-label="Kontrol Maju Mundur"
         >
@@ -437,9 +487,14 @@
           <!-- Modul 2: Slider Batas Kecepatan PWM -->
           <div class="surface-panel rounded-lg p-2.5 flex flex-col gap-1.5">
             <div class="flex items-center justify-between">
-              <span id="pwm-slider-label" class="type-micro-label">Batas Kecepatan</span>
+              <div class="flex items-center gap-2">
+                <span id="pwm-slider-label" class="type-micro-label">Batas Kecepatan</span>
+                <span id="auto-speed-badge" hidden class="surface-recessed rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#1E40AF]">
+                  Adaptif
+                </span>
+              </div>
               <span id="pwm-limit-readout" class="type-telemetry-num text-[#1E40AF]">
-                50%
+                80%
               </span>
             </div>
 
@@ -452,10 +507,10 @@
                 aria-labelledby="pwm-slider-label"
                 aria-valuemin="0"
                 aria-valuemax="100"
-                aria-valuenow="50"
+                aria-valuenow="80"
               >
-                <div id="pwm-slider-fill" class="pwm-slider-fill" style="width: 50%"></div>
-                <div id="pwm-slider-thumb" class="pwm-slider-thumb" style="left: 50%">
+                <div id="pwm-slider-fill" class="pwm-slider-fill" style="width: 80%"></div>
+                <div id="pwm-slider-thumb" class="pwm-slider-thumb" style="left: 80%">
                   <span class="pwm-slider-grip"></span>
                   <span class="pwm-slider-grip"></span>
                 </div>
@@ -471,39 +526,33 @@
             </div>
           </div>
 
-          <!-- Modul 3: Sakelar Lampu & Tombol PID (Di dalam wadah recessed agar kontras) -->
-          <div class="surface-recessed rounded-lg p-1.5 grid grid-cols-3 gap-1.5 items-stretch">
-            <!-- Lampu Depan -->
+          <!-- Modul 3: Opsi 1 - Popover Kontrol Lampu & Pengaturan PID -->
+          <div class="surface-recessed rounded-lg p-1.5 grid grid-cols-2 gap-1.5 items-stretch">
+            <!-- Tombol Menu Kontrol Lampu -->
             <button
-              id="btn-led-front"
+              id="btn-lights-toggle"
               type="button"
-              aria-pressed="false"
-              class="tactile-keycap rounded-md py-1.5 px-2 flex items-center justify-between gap-1"
+              aria-expanded="false"
+              aria-controls="lights-popover"
+              class="tactile-keycap rounded-md py-2 px-2.5 flex items-center justify-between gap-2"
             >
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span data-icon="icon-headlight" data-icon-size="14" class="shrink-0"></span>
-                <span class="text-xs font-semibold truncate">Lampu Depan</span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span data-icon="icon-lights" data-icon-size="15" class="shrink-0"></span>
+                <div class="flex flex-col items-start min-w-0">
+                  <span class="text-xs font-semibold leading-none">Lampu</span>
+                  <span
+                    id="lights-summary-badge"
+                    class="tabular-nums text-[10px] text-[#555760] truncate mt-0.5"
+                  >
+                    0/3 Aktif
+                  </span>
+                </div>
               </div>
               <span
-                id="dot-led-front"
-                class="w-2 h-2 rounded-full bg-[#B8B5AA] shrink-0"
-              ></span>
-            </button>
-
-            <!-- Lampu Belakang -->
-            <button
-              id="btn-led-rear"
-              type="button"
-              aria-pressed="false"
-              class="tactile-keycap rounded-md py-1.5 px-2 flex items-center justify-between gap-1"
-            >
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span data-icon="icon-taillight" data-icon-size="14" class="shrink-0"></span>
-                <span class="text-xs font-semibold truncate">Lampu Belakang</span>
-              </div>
-              <span
-                id="dot-led-rear"
-                class="w-2 h-2 rounded-full bg-[#B8B5AA] shrink-0"
+                id="lights-chevron"
+                class="chevron-icon shrink-0"
+                data-icon="icon-chevron-down"
+                data-icon-size="13"
               ></span>
             </button>
 
@@ -513,15 +562,15 @@
               type="button"
               aria-expanded="false"
               aria-controls="pid-popover"
-              class="tactile-keycap rounded-md py-1.5 px-2 flex items-center justify-between gap-1"
+              class="tactile-keycap rounded-md py-2 px-2.5 flex items-center justify-between gap-2"
             >
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span data-icon="icon-sliders" data-icon-size="14" class="shrink-0"></span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span data-icon="icon-sliders" data-icon-size="15" class="shrink-0"></span>
                 <div class="flex flex-col items-start min-w-0">
                   <span class="text-xs font-semibold leading-none">Atur PID</span>
                   <span
                     id="pid-summary-badge"
-                    class="tabular-nums text-[10px] text-[#555760] truncate"
+                    class="tabular-nums text-[10px] text-[#555760] truncate mt-0.5"
                   >
                     35 / 0.5 / 14
                   </span>
@@ -536,13 +585,117 @@
             </button>
           </div>
 
+          <!-- Popover Kontrol Lampu (Depan, Belakang, Strobo Biru) -->
+          <div
+            id="lights-popover"
+            hidden
+            role="dialog"
+            aria-label="Kontrol Lampu"
+            class="surface-popover popover-left absolute left-0 right-0 bottom-[56px] z-30 rounded-xl p-3 flex flex-col gap-2.5"
+          >
+            <div class="flex items-center justify-between border-b border-[#CECCC3] pb-1.5">
+              <span class="text-xs font-bold text-[#16171A]">Kontrol Lampu</span>
+              <span
+                id="lights-popover-status"
+                class="tabular-nums text-[11px] font-semibold text-[#555760]"
+              >
+                0/3 Menyala
+              </span>
+            </div>
+
+            <div class="surface-recessed rounded-lg p-1.5 flex flex-col gap-1.5">
+              <button
+                id="btn-led-front"
+                type="button"
+                aria-pressed="false"
+                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span data-icon="icon-headlight" data-icon-size="16" class="shrink-0"></span>
+                  <div class="flex flex-col items-start min-w-0">
+                    <span class="text-xs font-semibold leading-tight">Lampu Depan</span>
+                    <span class="text-[10px] opacity-75">2x LED Putih</span>
+                  </div>
+                </div>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span id="label-led-front" class="tabular-nums text-[10px] font-bold">MATI</span>
+                  <span id="dot-led-front" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
+                </span>
+              </button>
+
+              <button
+                id="btn-led-rear"
+                type="button"
+                aria-pressed="false"
+                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span data-icon="icon-taillight" data-icon-size="16" class="shrink-0"></span>
+                  <div class="flex flex-col items-start min-w-0">
+                    <span class="text-xs font-semibold leading-tight">Lampu Belakang</span>
+                    <span class="text-[10px] opacity-75">2x LED Merah</span>
+                  </div>
+                </div>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span id="label-led-rear" class="tabular-nums text-[10px] font-bold">MATI</span>
+                  <span id="dot-led-rear" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
+                </span>
+              </button>
+
+              <button
+                id="btn-led-strobe"
+                type="button"
+                aria-pressed="false"
+                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span data-icon="icon-strobe" data-icon-size="16" class="shrink-0"></span>
+                  <div class="flex flex-col items-start min-w-0">
+                    <span class="text-xs font-semibold leading-tight">Strobo Biru</span>
+                    <span class="text-[10px] opacity-75">Kedip Kiri / Kanan</span>
+                  </div>
+                </div>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span id="label-led-strobe" class="tabular-nums text-[10px] font-bold">MATI</span>
+                  <span id="dot-led-strobe" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
+                </span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5">
+                <button
+                  id="btn-lights-all-off"
+                  type="button"
+                  class="tactile-keycap rounded px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  Matikan Semua
+                </button>
+                <button
+                  id="btn-lights-all-on"
+                  type="button"
+                  class="tactile-keycap rounded px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  Nyalakan Semua
+                </button>
+              </div>
+              <button
+                id="btn-lights-close"
+                type="button"
+                class="tactile-keycap rounded px-3 py-1.5 type-btn-label"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+
           <!-- Popover Pengaturan PID -->
           <div
             id="pid-popover"
             hidden
             role="dialog"
             aria-label="Pengaturan PID"
-            class="surface-popover absolute left-0 right-0 bottom-[52px] z-30 rounded-xl p-3 flex flex-col gap-2.5"
+            class="surface-popover absolute left-0 right-0 bottom-[56px] z-30 rounded-xl p-3 flex flex-col gap-2.5"
           >
             <div class="flex items-center justify-between border-b border-[#CECCC3] pb-1.5">
               <span class="text-xs font-bold text-[#16171A]">Pengaturan PID</span>
@@ -641,9 +794,10 @@
           </div>
         </section>
 
-        <!-- ZONA KANAN (27%): Belok Kiri / Kanan -->
+        <!-- ZONA KANAN (Khusus Mode Manual): Belok Kiri / Kanan -->
         <section
           id="zone-steering"
+          hidden
           class="surface-panel rounded-lg p-2 flex flex-col justify-between gap-2 min-h-0"
           aria-label="Kontrol Belok"
         >
