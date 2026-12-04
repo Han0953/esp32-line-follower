@@ -236,7 +236,7 @@
       aria-labelledby="guide-modal-title"
       class="modal-backdrop"
     >
-      <div class="surface-popover w-full max-w-md rounded-xl p-4 flex flex-col gap-3">
+      <div class="surface-popover w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto rounded-xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-[#CECCC3] pb-2">
           <h2 id="guide-modal-title" class="text-sm font-bold m-0 text-[#16171A]">
             Panduan Singkat Penggunaan
@@ -264,9 +264,15 @@
             </div>
           </div>
           <div class="flex items-start gap-2.5">
+            <span data-icon="icon-sliders" data-icon-size="16" class="text-[#D97706] shrink-0 mt-0.5"></span>
+            <div>
+              <strong>Atur PID:</strong> Mengatur kehalusan belok mode Otomatis: <strong>Kp</strong> (respons belok), <strong>Ki</strong> (koreksi penyimpangan lama), dan <strong>Kd</strong> (peredam goyangan agar tidak oleng). Pilih preset atau ubah angka lalu tekan <strong>Simpan</strong>.
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5">
             <span data-icon="icon-lights" data-icon-size="16" class="text-[#15803D] shrink-0 mt-0.5"></span>
             <div>
-              <strong>Lampu &amp; PID:</strong> Buka menu <strong>Lampu</strong> untuk mengatur Lampu Depan, Belakang, dan Strobo Biru, serta <strong>Atur PID</strong> dan slider batas kecepatan.
+              <strong>Lampu &amp; Kecepatan:</strong> Buka menu <strong>Lampu</strong> untuk Lampu Depan, Belakang, dan 5 pola Strobo Biru, serta geser slider untuk membatasi kecepatan motor.
             </div>
           </div>
           <div class="flex items-start gap-2.5">
@@ -585,13 +591,13 @@
             </button>
           </div>
 
-          <!-- Popover Kontrol Lampu (Depan, Belakang, Strobo Biru) -->
+          <!-- Popover Kontrol Lampu (Kiri: Sakelar Lampu, Kanan: Pola Strobo) -->
           <div
             id="lights-popover"
             hidden
             role="dialog"
             aria-label="Kontrol Lampu"
-            class="surface-popover popover-left absolute left-0 right-0 bottom-[56px] z-30 rounded-xl p-3 flex flex-col gap-2.5"
+            class="surface-popover popover-left absolute left-0 right-0 bottom-[56px] z-30 rounded-xl p-2.5 flex flex-col gap-2"
           >
             <div class="flex items-center justify-between border-b border-[#CECCC3] pb-1.5">
               <span class="text-xs font-bold text-[#16171A]">Kontrol Lampu</span>
@@ -603,103 +609,106 @@
               </span>
             </div>
 
-            <div class="surface-recessed rounded-lg p-1.5 flex flex-col gap-1.5">
-              <button
-                id="btn-led-front"
-                type="button"
-                aria-pressed="false"
-                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <span data-icon="icon-headlight" data-icon-size="16" class="shrink-0"></span>
-                  <div class="flex flex-col items-start min-w-0">
-                    <span class="text-xs font-semibold leading-tight">Lampu Depan</span>
-                    <span class="text-[10px] opacity-75">2x LED Putih</span>
+            <div class="lights-popover-body">
+              <!-- Kolom Kiri: 3 Sakelar Lampu -->
+              <div class="surface-recessed rounded-lg p-1.5 flex flex-col justify-between gap-1.5 min-w-0">
+                <button
+                  id="btn-led-front"
+                  type="button"
+                  aria-pressed="false"
+                  class="tactile-keycap lights-toggle-row rounded-md py-1.5 px-2 flex items-center justify-between gap-1.5 min-w-0"
+                >
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span data-icon="icon-headlight" data-icon-size="15" class="shrink-0"></span>
+                    <div class="flex flex-col items-start min-w-0">
+                      <span class="lights-row-title font-semibold leading-tight">Lampu Depan</span>
+                      <span class="lights-row-sub opacity-75">LED Putih</span>
+                    </div>
                   </div>
-                </div>
-                <span class="flex items-center gap-1.5 shrink-0">
-                  <span id="label-led-front" class="tabular-nums text-[10px] font-bold">MATI</span>
-                  <span id="dot-led-front" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
-                </span>
-              </button>
+                  <span class="flex items-center gap-1 shrink-0">
+                    <span id="label-led-front" class="tabular-nums text-[10px] font-bold">OFF</span>
+                    <span id="dot-led-front" class="w-2 h-2 rounded-full bg-[#B8B5AA]"></span>
+                  </span>
+                </button>
 
-              <button
-                id="btn-led-rear"
-                type="button"
-                aria-pressed="false"
-                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <span data-icon="icon-taillight" data-icon-size="16" class="shrink-0"></span>
-                  <div class="flex flex-col items-start min-w-0">
-                    <span class="text-xs font-semibold leading-tight">Lampu Belakang</span>
-                    <span class="text-[10px] opacity-75">2x LED Merah</span>
+                <button
+                  id="btn-led-rear"
+                  type="button"
+                  aria-pressed="false"
+                  class="tactile-keycap lights-toggle-row rounded-md py-1.5 px-2 flex items-center justify-between gap-1.5 min-w-0"
+                >
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span data-icon="icon-taillight" data-icon-size="15" class="shrink-0"></span>
+                    <div class="flex flex-col items-start min-w-0">
+                      <span class="lights-row-title font-semibold leading-tight">Lampu Belakang</span>
+                      <span class="lights-row-sub opacity-75">LED Merah</span>
+                    </div>
                   </div>
-                </div>
-                <span class="flex items-center gap-1.5 shrink-0">
-                  <span id="label-led-rear" class="tabular-nums text-[10px] font-bold">MATI</span>
-                  <span id="dot-led-rear" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
-                </span>
-              </button>
+                  <span class="flex items-center gap-1 shrink-0">
+                    <span id="label-led-rear" class="tabular-nums text-[10px] font-bold">OFF</span>
+                    <span id="dot-led-rear" class="w-2 h-2 rounded-full bg-[#B8B5AA]"></span>
+                  </span>
+                </button>
 
-              <button
-                id="btn-led-strobe"
-                type="button"
-                aria-pressed="false"
-                class="tactile-keycap rounded-md py-2 px-3 flex items-center justify-between gap-2"
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <span data-icon="icon-strobe" data-icon-size="16" class="shrink-0"></span>
-                  <div class="flex flex-col items-start min-w-0">
-                    <span class="text-xs font-semibold leading-tight">Strobo Biru</span>
-                    <span id="sublabel-led-strobe" class="text-[10px] opacity-75">Pola: Patroli 4x</span>
+                <button
+                  id="btn-led-strobe"
+                  type="button"
+                  aria-pressed="false"
+                  class="tactile-keycap lights-toggle-row rounded-md py-1.5 px-2 flex items-center justify-between gap-1.5 min-w-0"
+                >
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span data-icon="icon-strobe" data-icon-size="15" class="shrink-0"></span>
+                    <div class="flex flex-col items-start min-w-0">
+                      <span class="lights-row-title font-semibold leading-tight">Strobo Biru</span>
+                      <span id="sublabel-led-strobe" class="lights-row-sub opacity-75">Pola: Patroli</span>
+                    </div>
                   </div>
-                </div>
-                <span class="flex items-center gap-1.5 shrink-0">
-                  <span id="label-led-strobe" class="tabular-nums text-[10px] font-bold">MATI</span>
-                  <span id="dot-led-strobe" class="w-2.5 h-2.5 rounded-full bg-[#B8B5AA]"></span>
-                </span>
-              </button>
-            </div>
+                  <span class="flex items-center gap-1 shrink-0">
+                    <span id="label-led-strobe" class="tabular-nums text-[10px] font-bold">OFF</span>
+                    <span id="dot-led-strobe" class="w-2 h-2 rounded-full bg-[#B8B5AA]"></span>
+                  </span>
+                </button>
+              </div>
 
-            <!-- Pemilih 5 Pola Strobo -->
-            <div class="flex flex-col gap-1">
-              <span class="type-micro-label">Pola Strobo</span>
-              <div
-                id="strobe-pattern-group"
-                role="group"
-                aria-label="Pilihan Pola Strobo"
-                class="surface-recessed rounded-lg p-1.5 grid grid-cols-3 gap-1.5"
-              >
-                <button type="button" data-strobe-pattern="1" aria-pressed="true" class="tactile-keycap is-active rounded py-1.5 px-1.5 text-[11px] font-semibold">Patroli 4x</button>
-                <button type="button" data-strobe-pattern="2" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Bergantian</button>
-                <button type="button" data-strobe-pattern="3" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Cepat</button>
-                <button type="button" data-strobe-pattern="4" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold">Kilat 2x</button>
-                <button type="button" data-strobe-pattern="5" aria-pressed="false" class="tactile-keycap rounded py-1.5 px-1.5 text-[11px] font-semibold col-span-2">Silang 2-1</button>
+              <!-- Kolom Kanan: 5 Pilihan Pola Strobo -->
+              <div class="surface-recessed rounded-lg p-1.5 flex flex-col justify-between gap-1 min-w-0">
+                <span class="type-micro-label px-1">Pola Strobo</span>
+                <div
+                  id="strobe-pattern-group"
+                  role="group"
+                  aria-label="Pilihan Pola Strobo"
+                  class="flex flex-col gap-1 flex-1 justify-between"
+                >
+                  <button type="button" data-strobe-pattern="1" aria-pressed="true" class="tactile-keycap is-active strobe-pat-btn rounded py-1 px-2 font-semibold text-left">Patroli</button>
+                  <button type="button" data-strobe-pattern="2" aria-pressed="false" class="tactile-keycap strobe-pat-btn rounded py-1 px-2 font-semibold text-left">Bergantian</button>
+                  <button type="button" data-strobe-pattern="3" aria-pressed="false" class="tactile-keycap strobe-pat-btn rounded py-1 px-2 font-semibold text-left">Cepat</button>
+                  <button type="button" data-strobe-pattern="4" aria-pressed="false" class="tactile-keycap strobe-pat-btn rounded py-1 px-2 font-semibold text-left">Kilat</button>
+                  <button type="button" data-strobe-pattern="5" aria-pressed="false" class="tactile-keycap strobe-pat-btn rounded py-1 px-2 font-semibold text-left">Silang</button>
+                </div>
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="flex items-center justify-between gap-1.5 pt-0.5">
               <div class="flex items-center gap-1.5">
                 <button
                   id="btn-lights-all-off"
                   type="button"
-                  class="tactile-keycap rounded px-2.5 py-1.5 text-xs font-semibold"
+                  class="tactile-keycap rounded px-2 py-1 text-[11px] font-semibold"
                 >
                   Matikan Semua
                 </button>
                 <button
                   id="btn-lights-all-on"
                   type="button"
-                  class="tactile-keycap rounded px-2.5 py-1.5 text-xs font-semibold"
+                  class="tactile-keycap rounded px-2 py-1 text-[11px] font-semibold"
                 >
-                  Nyalakan Semua
+                  Semua ON
                 </button>
               </div>
               <button
                 id="btn-lights-close"
                 type="button"
-                class="tactile-keycap rounded px-3 py-1.5 type-btn-label"
+                class="tactile-keycap rounded px-2.5 py-1 text-[11px] font-semibold"
               >
                 Tutup
               </button>

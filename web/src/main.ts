@@ -412,21 +412,21 @@ function renderLedState(
 
   btnLedFront.classList.toggle("is-led-on", front);
   btnLedFront.setAttribute("aria-pressed", String(front));
-  labelLedFront.textContent = front ? "HIDUP" : "MATI";
+  labelLedFront.textContent = front ? "ON" : "OFF";
   dotLedFront.style.backgroundColor = front ? "#FAF9F5" : "#B8B5AA";
 
   btnLedRear.classList.toggle("is-led-on", rear);
   btnLedRear.setAttribute("aria-pressed", String(rear));
-  labelLedRear.textContent = rear ? "HIDUP" : "MATI";
+  labelLedRear.textContent = rear ? "ON" : "OFF";
   dotLedRear.style.backgroundColor = rear ? "#FAF9F5" : "#B8B5AA";
 
   btnLedStrobe.classList.toggle("is-active", strobe);
   btnLedStrobe.setAttribute("aria-pressed", String(strobe));
-  labelLedStrobe.textContent = strobe ? "AKTIF" : "MATI";
+  labelLedStrobe.textContent = strobe ? "ON" : "OFF";
   dotLedStrobe.style.backgroundColor = strobe ? "#FAF9F5" : "#B8B5AA";
 
   const patternMeta = STROBE_PATTERNS.find((p) => p.id === strobePattern);
-  sublabelLedStrobe.textContent = `Pola: ${patternMeta ? patternMeta.label : "Patroli 4x"}`;
+  sublabelLedStrobe.textContent = `Pola: ${patternMeta ? patternMeta.label : "Patroli"}`;
 
   strobePatternButtons.forEach((btn) => {
     const id = Number(btn.dataset.strobePattern);

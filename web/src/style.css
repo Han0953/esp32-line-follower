@@ -129,9 +129,13 @@ input:focus-visible,
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .tactile-keycap:hover:not(:disabled):not(.is-pressed):not(.is-active):not(.is-led-on) {
+  .tactile-keycap:hover:not(:disabled):not(.is-pressed):not(.is-active):not(.is-led-on):not(.is-stop-mode) {
     background-color: var(--surface-hover);
     border-color: var(--border-hover);
+  }
+
+  .tactile-keycap.is-stop-mode:hover:not(:disabled):not(.is-pressed) {
+    background-color: #C43018;
   }
 }
 
@@ -277,6 +281,33 @@ input:focus-visible,
   transform-origin: bottom left;
   max-height: calc(100dvh - 110px);
   overflow-y: auto;
+}
+
+.lights-popover-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.lights-toggle-row {
+  flex: 1 1 0;
+}
+
+.lights-row-title {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.lights-row-sub {
+  font-size: 0.625rem;
+  white-space: nowrap;
+}
+
+.strobe-pat-btn {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .surface-popover:not([hidden]) {
@@ -707,9 +738,29 @@ input:focus-visible,
     font-size: 0.85rem;
   }
 
-  #strobe-pattern-group button {
+  .lights-popover-body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap: 10px;
+  }
+
+  .lights-row-title {
+    font-size: 0.82rem;
+  }
+
+  .lights-row-sub {
+    font-size: 0.7rem;
+  }
+
+  .strobe-pat-btn {
     font-size: 0.78rem;
-    padding: 8px 6px;
+    padding: 7px 8px;
+  }
+
+  #btn-lights-all-off,
+  #btn-lights-all-on,
+  #btn-lights-close {
+    font-size: 0.78rem;
+    padding: 7px 10px;
   }
 
   #input-pid-kp,

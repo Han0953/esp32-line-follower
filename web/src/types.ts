@@ -15,11 +15,11 @@ export interface StrobePatternOption {
 }
 
 export const STROBE_PATTERNS: readonly StrobePatternOption[] = [
-  { id: 1, label: "Patroli 4x" },
+  { id: 1, label: "Patroli" },
   { id: 2, label: "Bergantian" },
   { id: 3, label: "Cepat" },
-  { id: 4, label: "Kilat 2x" },
-  { id: 5, label: "Silang 2-1" },
+  { id: 4, label: "Kilat" },
+  { id: 5, label: "Silang" },
 ] as const;
 
 export type ClientMessage =
