@@ -10,6 +10,7 @@ import 'screens/preflight_screen.dart';
 import 'services/robot_socket.dart';
 import 'services/wifi_binder.dart';
 import 'theme/app_theme.dart';
+import 'widgets/tactile_controls.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -335,13 +336,17 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
 
     return Scaffold(
       backgroundColor: AppColors.bgChassis,
+      // Keep background chassis stable when Android IME opens over dialogs/popovers.
+      resizeToAvoidBottomInset: false,
       body: AnimatedSwitcher(
         duration: reduceMotion
             ? const Duration(milliseconds: 140)
             : AppMotion.screen,
-        reverseDuration: const Duration(milliseconds: 210),
-        switchInCurve: AppMotion.easeOut,
-        switchOutCurve: AppMotion.easeOut,
+        reverseDuration: reduceMotion
+            ? const Duration(milliseconds: 140)
+            : AppMotion.screen,
+        switchInCurve: Curves.linear,
+        switchOutCurve: Curves.linear,
         // Tight StackFit.expand prevents Preflight's scroll container from centering during switch.
         layoutBuilder: (currentChild, previousChildren) {
           return Stack(
@@ -354,32 +359,13 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
           );
         },
         transitionBuilder: (child, anim) {
-          if (reduceMotion) {
-            return FadeTransition(opacity: anim, child: child);
-          }
-
-          final isCockpitChild = child.key == const ValueKey('cockpit');
-          final isIncoming =
-              (_inCockpit && isCockpitChild) || (!_inCockpit && !isCockpitChild);
-          final slideBegin = isIncoming
-              ? Offset(_inCockpit ? 0.06 : -0.06, 0)
-              : Offset(_inCockpit ? -0.04 : 0.04, 0);
-
-          return FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: slideBegin,
-                end: Offset.zero,
-              ).animate(anim),
-              child: ScaleTransition(
-                scale: Tween<double>(
-                  begin: isIncoming ? 0.98 : 0.99,
-                  end: 1.0,
-                ).animate(anim),
-                child: child,
-              ),
-            ),
+          return buildSequentialFadeThrough(
+            child: child,
+            animation: anim,
+            reduceMotion: reduceMotion,
+            enterSlideOffset: Offset(_inCockpit ? 0.04 : -0.04, 0),
+            exitSlideOffset: Offset(_inCockpit ? -0.03 : 0.03, 0),
+            enterScale: 0.98,
           );
         },
         child: _inCockpit
