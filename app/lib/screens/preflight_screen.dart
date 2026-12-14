@@ -529,16 +529,25 @@ class _HostEditDialog extends StatefulWidget {
 
 class _HostEditDialogState extends State<_HostEditDialog> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.currentHost);
+    _focusNode = FocusNode();
+    // Wait until dialog scale animation completes before summoning Android IME to prevent inset flash.
+    Future<void>.delayed(const Duration(milliseconds: 210), () {
+      if (mounted && !_focusNode.hasFocus) {
+        _focusNode.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -555,131 +564,147 @@ class _HostEditDialogState extends State<_HostEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderHover),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowInkMedium,
-                offset: Offset(0, 10),
-                blurRadius: 24,
-                spreadRadius: -4,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Alamat Host Robot',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Default SoftAP ESP32 adalah 192.168.4.1. Ubah hanya untuk simulasi lokal.',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.inkSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 10),
-              RecessedWell(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  style: AppTextStyles.monoValue(size: 13.5),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    hintText: kDefaultRobotHost,
-                  ),
-                  onSubmitted: (_) => _submit(),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accentDanger,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TactileKeycap(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    onPressed: () {
-                      _controller.text = kDefaultRobotHost;
-                      setState(() => _error = null);
-                    },
-                    child: const Text(
-                      'Default',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      TactileKeycap(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text(
-                          'Batal',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      TactileKeycap(
-                        variant: KeycapVariant.active,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        onPressed: _submit,
-                        child: Text(
-                          'Hubungkan',
-                          style: AppTextStyles.btnLabel(
-                            size: 12,
-                            color: AppColors.surfaceElevated,
-                          ),
-                        ),
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+        child: Center(
+          child: Material(
+            type: MaterialType.transparency,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: SingleChildScrollView(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.borderHover),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: AppColors.shadowInkMedium,
+                        offset: Offset(0, 10),
+                        blurRadius: 24,
+                        spreadRadius: -4,
                       ),
                     ],
                   ),
-                ],
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Alamat Host Robot',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.inkPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Default SoftAP ESP32 adalah 192.168.4.1. Ubah hanya untuk simulasi lokal.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.inkSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      RecessedWell(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        child: TextField(
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          style: AppTextStyles.monoValue(size: 13.5),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            border: InputBorder.none,
+                            hintText: kDefaultRobotHost,
+                          ),
+                          onSubmitted: (_) => _submit(),
+                          onChanged: (_) {
+                            if (_error != null) setState(() => _error = null);
+                          },
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accentDanger,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TactileKeycap(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            onPressed: () {
+                              _controller.text = kDefaultRobotHost;
+                              setState(() => _error = null);
+                            },
+                            child: const Text(
+                              'Default',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              TactileKeycap(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text(
+                                  'Batal',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TactileKeycap(
+                                variant: KeycapVariant.active,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
+                                ),
+                                onPressed: _submit,
+                                child: Text(
+                                  'Hubungkan',
+                                  style: AppTextStyles.btnLabel(
+                                    size: 12,
+                                    color: AppColors.surfaceElevated,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
