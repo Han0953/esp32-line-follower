@@ -86,6 +86,7 @@ class TactileKeycap extends StatefulWidget {
     this.borderRadius = 6,
     this.minHeight,
     this.haptic = true,
+    this.pressScale = 0.975,
   });
 
   final Widget child;
@@ -96,6 +97,7 @@ class TactileKeycap extends StatefulWidget {
   final double borderRadius;
   final double? minHeight;
   final bool haptic;
+  final double pressScale;
 
   @override
   State<TactileKeycap> createState() => _TactileKeycapState();
@@ -162,37 +164,49 @@ class _TactileKeycapState extends State<TactileKeycap> {
     final interactive = widget.onPressed != null;
     final pressed = _pressed;
     final fg = _fgColor();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    Widget surface = AnimatedContainer(
-      duration: const Duration(milliseconds: 60),
-      curve: const Cubic(0.2, 0.0, 0.0, 1.0),
-      transform: Matrix4.translationValues(0, pressed ? 2.0 : 0.0, 0),
-      constraints: widget.minHeight != null
-          ? BoxConstraints(minHeight: widget.minHeight!)
-          : null,
-      padding: widget.padding,
-      decoration: BoxDecoration(
-        color: _bgColor(),
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        border: Border.all(color: _borderColor(), width: 1),
-        boxShadow: pressed
-            ? const []
-            : [
-                BoxShadow(
-                  color: _lipColor(),
-                  offset: const Offset(0, 2),
-                  blurRadius: 0,
-                ),
-                const BoxShadow(
-                  color: AppColors.shadowInkSoft,
-                  offset: Offset(0, 3),
-                  blurRadius: 5,
-                ),
-              ],
-      ),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: fg),
-        child: widget.child,
+    Widget surface = AnimatedScale(
+      scale: pressed && !reduceMotion ? widget.pressScale : 1.0,
+      duration: AppMotion.press,
+      curve: AppMotion.easeOut,
+      child: AnimatedContainer(
+        duration: AppMotion.press,
+        curve: AppMotion.easeOut,
+        transform: Matrix4.translationValues(
+          0,
+          pressed && !reduceMotion ? 2.0 : 0.0,
+          0,
+        ),
+        constraints: widget.minHeight != null
+            ? BoxConstraints(minHeight: widget.minHeight!)
+            : null,
+        padding: widget.padding,
+        decoration: BoxDecoration(
+          color: _bgColor(),
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          border: Border.all(color: _borderColor(), width: 1),
+          boxShadow: pressed
+              ? const []
+              : [
+                  BoxShadow(
+                    color: _lipColor(),
+                    offset: const Offset(0, 2),
+                    blurRadius: 0,
+                  ),
+                  const BoxShadow(
+                    color: AppColors.shadowInkSoft,
+                    offset: Offset(0, 3),
+                    blurRadius: 5,
+                  ),
+                ],
+        ),
+        child: AnimatedDefaultTextStyle(
+          duration: AppMotion.fast,
+          curve: AppMotion.easeOut,
+          style: TextStyle(color: fg),
+          child: widget.child,
+        ),
       ),
     );
 
@@ -221,6 +235,280 @@ class _TactileKeycapState extends State<TactileKeycap> {
   }
 }
 
+class TactileSegmentOption<T> {
+  const TactileSegmentOption({
+    required this.value,
+    required this.label,
+    required this.icon,
+    this.activeVariant = KeycapVariant.active,
+  });
+
+  final T value;
+  final String label;
+  final AppIconName icon;
+  final KeycapVariant activeVariant;
+}
+
+class TactileSegmentedControl<T> extends StatefulWidget {
+  const TactileSegmentedControl({
+    super.key,
+    required this.options,
+    required this.selectedValue,
+    required this.onSelected,
+    this.verticalItem = false,
+    this.itemPadding = const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    this.borderRadius = 8,
+    this.itemBorderRadius = 6,
+    this.iconSize = 14,
+    this.labelSize = 12.5,
+    this.minSegmentWidth,
+  });
+
+  final List<TactileSegmentOption<T>> options;
+  final T? selectedValue;
+  final ValueChanged<T> onSelected;
+  final bool verticalItem;
+  final EdgeInsetsGeometry itemPadding;
+  final double borderRadius;
+  final double itemBorderRadius;
+  final double iconSize;
+  final double labelSize;
+  final double? minSegmentWidth;
+
+  @override
+  State<TactileSegmentedControl<T>> createState() =>
+      _TactileSegmentedControlState<T>();
+}
+
+class _TactileSegmentedControlState<T>
+    extends State<TactileSegmentedControl<T>> {
+  int? _hoveredIdx;
+  int? _pressedIdx;
+  int _lastValidIdx = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final idx = _selectedIndex;
+    if (idx >= 0) _lastValidIdx = idx;
+  }
+
+  @override
+  void didUpdateWidget(covariant TactileSegmentedControl<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final idx = _selectedIndex;
+    if (idx >= 0) _lastValidIdx = idx;
+  }
+
+  int get _selectedIndex =>
+      widget.options.indexWhere((o) => o.value == widget.selectedValue);
+
+  (Color bg, Color border, Color lip) _pillColors(KeycapVariant variant) {
+    switch (variant) {
+      case KeycapVariant.stopMode:
+        return (
+          AppColors.accentDanger,
+          AppColors.accentDangerEdge,
+          AppColors.accentDangerEdge,
+        );
+      case KeycapVariant.ledOn:
+        return (
+          AppColors.accentOnline,
+          AppColors.accentOnlineBorder,
+          AppColors.accentOnlineEdge,
+        );
+      case KeycapVariant.active:
+      case KeycapVariant.normal:
+        return (
+          AppColors.accentActive,
+          AppColors.accentActiveBorder,
+          AppColors.accentActiveEdge,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.options.length;
+    if (count == 0) return const SizedBox.shrink();
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final selectedIdx = _selectedIndex;
+    final hasSelection = selectedIdx >= 0;
+    final displayIdx = hasSelection
+        ? selectedIdx
+        : _lastValidIdx.clamp(0, count - 1);
+    final alignmentX =
+        count == 1 ? 0.0 : -1.0 + (2.0 * displayIdx / (count - 1));
+    final activeVariant = widget.options[displayIdx].activeVariant;
+    final (pillBg, pillBorder, pillLip) = _pillColors(activeVariant);
+
+    final slideDuration =
+        reduceMotion ? const Duration(milliseconds: 80) : AppMotion.tabSlide;
+
+    return RecessedWell(
+      padding: const EdgeInsets.all(4),
+      borderRadius: widget.borderRadius,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: slideDuration,
+              curve: AppMotion.easeInOut,
+              alignment: Alignment(alignmentX, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / count,
+                heightFactor: 1,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: AnimatedOpacity(
+                    duration: AppMotion.fast,
+                    curve: AppMotion.easeOut,
+                    opacity: hasSelection ? 1.0 : 0.0,
+                    child: AnimatedScale(
+                      duration: AppMotion.fast,
+                      curve: AppMotion.easeOut,
+                      scale: hasSelection ? 1.0 : 0.94,
+                      child: AnimatedContainer(
+                        duration: slideDuration,
+                        curve: AppMotion.easeOut,
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius:
+                              BorderRadius.circular(widget.itemBorderRadius),
+                          border: Border.all(color: pillBorder, width: 1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: pillLip,
+                              offset: const Offset(0, 1.5),
+                              blurRadius: 0,
+                            ),
+                            const BoxShadow(
+                              color: AppColors.shadowInkSoft,
+                              offset: Offset(0, 2),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (var i = 0; i < count; i++)
+                Expanded(
+                  child: _buildOptionButton(
+                    index: i,
+                    option: widget.options[i],
+                    selected: i == selectedIdx,
+                    reduceMotion: reduceMotion,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOptionButton({
+    required int index,
+    required TactileSegmentOption<T> option,
+    required bool selected,
+    required bool reduceMotion,
+  }) {
+    final hovered = _hoveredIdx == index && !selected;
+    final pressed = _pressedIdx == index;
+    final fg = selected ? AppColors.surfaceElevated : AppColors.inkPrimary;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hoveredIdx = index),
+      onExit: (_) => setState(() {
+        if (_hoveredIdx == index) _hoveredIdx = null;
+      }),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressedIdx = index),
+        onTapUp: (_) {
+          setState(() => _pressedIdx = null);
+          HapticFeedback.selectionClick();
+          widget.onSelected(option.value);
+        },
+        onTapCancel: () => setState(() {
+          if (_pressedIdx == index) _pressedIdx = null;
+        }),
+        child: AnimatedScale(
+          scale: pressed && !reduceMotion ? 0.96 : 1.0,
+          duration: AppMotion.press,
+          curve: AppMotion.easeOut,
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.easeOut,
+            constraints: widget.minSegmentWidth != null
+                ? BoxConstraints(minWidth: widget.minSegmentWidth!)
+                : null,
+            padding: widget.itemPadding,
+            decoration: BoxDecoration(
+              color: hovered ? AppColors.surfaceHover.withValues(alpha: 0.6) : Colors.transparent,
+              borderRadius: BorderRadius.circular(widget.itemBorderRadius),
+            ),
+            child: widget.verticalItem
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AppIcon(option.icon, size: widget.iconSize, color: fg),
+                      const SizedBox(height: 5),
+                      AnimatedDefaultTextStyle(
+                        duration: AppMotion.fast,
+                        curve: AppMotion.easeOut,
+                        style: AppTextStyles.btnLabel(
+                          size: widget.labelSize,
+                          color: fg,
+                        ),
+                        child: Text(
+                          option.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AppIcon(option.icon, size: widget.iconSize, color: fg),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: AnimatedDefaultTextStyle(
+                          duration: AppMotion.fast,
+                          curve: AppMotion.easeOut,
+                          style: AppTextStyles.btnLabel(
+                            size: widget.labelSize,
+                            color: fg,
+                          ),
+                          child: Text(
+                            option.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class EmergencyStopButton extends StatefulWidget {
   const EmergencyStopButton({
     super.key,
@@ -243,6 +531,7 @@ class _EmergencyStopButtonState extends State<EmergencyStopButton> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final bg = _hovered && !_pressed
         ? AppColors.accentDangerHover
         : AppColors.accentDanger;
@@ -260,54 +549,63 @@ class _EmergencyStopButtonState extends State<EmergencyStopButton> {
           widget.onPressed();
         },
         onTapCancel: () => setState(() => _pressed = false),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 60),
-          curve: const Cubic(0.2, 0.0, 0.0, 1.0),
-          transform: Matrix4.translationValues(0, _pressed ? 2.0 : 0.0, 0),
-          constraints: BoxConstraints(
-            minWidth: widget.compact ? 76 : 92,
-            minHeight: 34,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: widget.isStopActive
-                  ? AppColors.inkPrimary
-                  : AppColors.accentDangerEdge,
-              width: widget.isStopActive ? 2 : 1,
+        child: AnimatedScale(
+          scale: _pressed && !reduceMotion ? 0.965 : 1.0,
+          duration: AppMotion.press,
+          curve: AppMotion.easeOut,
+          child: AnimatedContainer(
+            duration: AppMotion.press,
+            curve: AppMotion.easeOut,
+            transform: Matrix4.translationValues(
+              0,
+              _pressed && !reduceMotion ? 2.0 : 0.0,
+              0,
             ),
-            boxShadow: _pressed || widget.isStopActive
-                ? const []
-                : const [
-                    BoxShadow(
-                      color: AppColors.accentDangerEdge,
-                      offset: Offset(0, 2),
-                      blurRadius: 0,
-                    ),
-                    BoxShadow(
-                      color: AppColors.shadowInkMedium,
-                      offset: Offset(0, 3),
-                      blurRadius: 6,
-                    ),
-                  ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const AppIcon(
-                AppIconName.stop,
-                size: 15,
-                color: AppColors.surfaceElevated,
+            constraints: BoxConstraints(
+              minWidth: widget.compact ? 76 : 92,
+              minHeight: 34,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: widget.isStopActive
+                    ? AppColors.inkPrimary
+                    : AppColors.accentDangerEdge,
+                width: widget.isStopActive ? 2 : 1,
               ),
-              const SizedBox(width: 6),
-              Text(
-                'STOP',
-                style: AppTextStyles.btnLabel(color: AppColors.surfaceElevated),
-              ),
-            ],
+              boxShadow: _pressed || widget.isStopActive
+                  ? const []
+                  : const [
+                      BoxShadow(
+                        color: AppColors.accentDangerEdge,
+                        offset: Offset(0, 2),
+                        blurRadius: 0,
+                      ),
+                      BoxShadow(
+                        color: AppColors.shadowInkMedium,
+                        offset: Offset(0, 3),
+                        blurRadius: 6,
+                      ),
+                    ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const AppIcon(
+                  AppIconName.stop,
+                  size: 15,
+                  color: AppColors.surfaceElevated,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'STOP',
+                  style: AppTextStyles.btnLabel(color: AppColors.surfaceElevated),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -315,7 +613,7 @@ class _EmergencyStopButtonState extends State<EmergencyStopButton> {
   }
 }
 
-class TactilePwmSlider extends StatelessWidget {
+class TactilePwmSlider extends StatefulWidget {
   const TactilePwmSlider({
     super.key,
     required this.value,
@@ -331,21 +629,34 @@ class TactilePwmSlider extends StatelessWidget {
   final VoidCallback? onDragEnd;
   final bool tall;
 
+  @override
+  State<TactilePwmSlider> createState() => _TactilePwmSliderState();
+}
+
+class _TactilePwmSliderState extends State<TactilePwmSlider> {
+  bool _dragging = false;
+
   void _updateFromLocalX(double dx, double width) {
     if (width <= 0) return;
     final ratio = (dx / width).clamp(0.0, 1.0);
     final next = (ratio * 100).round().clamp(0, 100);
-    if (next != value) {
-      onChanged(next);
+    if (next != widget.value) {
+      widget.onChanged(next);
     }
+  }
+
+  void _setDragging(bool active) {
+    if (_dragging == active) return;
+    setState(() => _dragging = active);
   }
 
   @override
   Widget build(BuildContext context) {
-    final trackHeight = tall ? 14.0 : 12.0;
-    final thumbWidth = tall ? 26.0 : 22.0;
-    final thumbHeight = tall ? 30.0 : 26.0;
-    final fraction = (value.clamp(0, 100)) / 100.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final trackHeight = widget.tall ? 14.0 : 12.0;
+    final thumbWidth = widget.tall ? 26.0 : 22.0;
+    final thumbHeight = widget.tall ? 30.0 : 26.0;
+    final fraction = (widget.value.clamp(0, 100)) / 100.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -358,21 +669,35 @@ class TactilePwmSlider extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: (d) {
-              onDragStart?.call();
+              _setDragging(true);
+              widget.onDragStart?.call();
               _updateFromLocalX(d.localPosition.dx, trackWidth);
             },
             onHorizontalDragUpdate: (d) {
               _updateFromLocalX(d.localPosition.dx, trackWidth);
             },
-            onHorizontalDragEnd: (_) => onDragEnd?.call(),
-            onHorizontalDragCancel: () => onDragEnd?.call(),
+            onHorizontalDragEnd: (_) {
+              _setDragging(false);
+              widget.onDragEnd?.call();
+            },
+            onHorizontalDragCancel: () {
+              _setDragging(false);
+              widget.onDragEnd?.call();
+            },
             onTapDown: (d) {
-              onDragStart?.call();
+              _setDragging(true);
+              widget.onDragStart?.call();
               HapticFeedback.selectionClick();
               _updateFromLocalX(d.localPosition.dx, trackWidth);
             },
-            onTapUp: (_) => onDragEnd?.call(),
-            onTapCancel: () => onDragEnd?.call(),
+            onTapUp: (_) {
+              _setDragging(false);
+              widget.onDragEnd?.call();
+            },
+            onTapCancel: () {
+              _setDragging(false);
+              widget.onDragEnd?.call();
+            },
             child: SizedBox(
               height: thumbHeight + 8,
               width: double.infinity,
@@ -403,41 +728,59 @@ class TactilePwmSlider extends StatelessWidget {
                   ),
                   Positioned(
                     left: thumbLeft,
-                    child: Container(
-                      width: thumbWidth,
-                      height: thumbHeight,
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: AppColors.borderHover, width: 1),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.borderHover,
-                            offset: Offset(0, 2),
-                            blurRadius: 0,
+                    child: AnimatedScale(
+                      scale: _dragging && !reduceMotion ? 1.08 : 1.0,
+                      duration: AppMotion.press,
+                      curve: AppMotion.easeOut,
+                      child: AnimatedContainer(
+                        duration: AppMotion.press,
+                        curve: AppMotion.easeOut,
+                        width: thumbWidth,
+                        height: thumbHeight,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: _dragging
+                                ? AppColors.accentActive
+                                : AppColors.borderHover,
+                            width: _dragging ? 1.5 : 1,
                           ),
-                          BoxShadow(
-                            color: AppColors.shadowInkMedium,
-                            offset: Offset(0, 3),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 1.2,
-                            height: 12,
-                            color: AppColors.sliderGrip,
-                          ),
-                          const SizedBox(width: 3),
-                          Container(
-                            width: 1.2,
-                            height: 12,
-                            color: AppColors.sliderGrip,
-                          ),
-                        ],
+                          boxShadow: [
+                            BoxShadow(
+                              color: _dragging
+                                  ? AppColors.accentActiveBorder
+                                  : AppColors.borderHover,
+                              offset: const Offset(0, 2),
+                              blurRadius: 0,
+                            ),
+                            const BoxShadow(
+                              color: AppColors.shadowInkMedium,
+                              offset: Offset(0, 3),
+                              blurRadius: 6,
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 1.2,
+                              height: 12,
+                              color: _dragging
+                                  ? AppColors.accentActive
+                                  : AppColors.sliderGrip,
+                            ),
+                            const SizedBox(width: 3),
+                            Container(
+                              width: 1.2,
+                              height: 12,
+                              color: _dragging
+                                  ? AppColors.accentActive
+                                  : AppColors.sliderGrip,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -449,4 +792,36 @@ class TactilePwmSlider extends StatelessWidget {
       },
     );
   }
+}
+
+Future<T?> showTactileDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Tutup',
+    barrierColor: AppColors.modalBackdrop,
+    transitionDuration: const Duration(milliseconds: 210),
+    pageBuilder: (ctx, _, __) => builder(ctx),
+    transitionBuilder: (ctx, animation, _, child) {
+      final reduceMotion = MediaQuery.disableAnimationsOf(ctx);
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppMotion.easeOut,
+        reverseCurve: AppMotion.easeOut,
+      );
+      if (reduceMotion) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
 }
