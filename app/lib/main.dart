@@ -61,13 +61,15 @@ class RobotShell extends StatefulWidget {
   State<RobotShell> createState() => _RobotShellState();
 }
 
-class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
+class _RobotShellState extends State<RobotShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const int _telemetrySyncLockMs = 400;
 
   late final RobotSocket _socket;
+  late final AnimationController _homeEntranceCtrl;
+  final GlobalKey _homeLogoSlotKey = GlobalKey();
 
   late bool _showingIntro = widget.showIntro;
-  late bool _playHomeIntroEntrance = widget.showIntro;
   bool _inCockpit = false;
   RobotMode _preflightTargetMode = RobotMode.stop;
   RobotConnectionState _connectionState = RobotConnectionState.disconnected;
@@ -106,6 +108,14 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
+    _homeEntranceCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    if (!widget.showIntro) {
+      _homeEntranceCtrl.value = 1.0;
+    }
+
     _socket = RobotSocket(
       onConnectionChange: _handleConnectionChange,
       onTelemetry: _applyTelemetry,
@@ -142,6 +152,7 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _standbyHintTimer?.cancel();
+    _homeEntranceCtrl.dispose();
     _socket.dispose();
     unawaited(WifiBinder.unbindWifi());
     super.dispose();
@@ -351,110 +362,122 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
       backgroundColor: AppColors.bgChassis,
       // Keep background chassis stable when Android IME opens over dialogs/popovers.
       resizeToAvoidBottomInset: false,
-      body: _showingIntro
-          ? IntroSplash(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedSwitcher(
+            duration: reduceMotion
+                ? const Duration(milliseconds: 140)
+                : AppMotion.screen,
+            reverseDuration: reduceMotion
+                ? const Duration(milliseconds: 140)
+                : AppMotion.screen,
+            switchInCurve: Curves.linear,
+            switchOutCurve: Curves.linear,
+            // Tight StackFit.expand prevents Preflight's scroll container from centering during switch.
+            layoutBuilder: (currentChild, previousChildren) {
+              return Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.topCenter,
+                children: [
+                  ...previousChildren,
+                  ?currentChild,
+                ],
+              );
+            },
+            transitionBuilder: (child, anim) {
+              // Buka Kontrol (->) slides rightward; Kembali (<-) slides leftward.
+              return buildSequentialFadeThrough(
+                child: child,
+                animation: anim,
+                reduceMotion: reduceMotion,
+                enterSlideOffset: Offset(_inCockpit ? -0.06 : 0.06, 0),
+                exitSlideOffset: Offset(_inCockpit ? 0.04 : -0.04, 0),
+                enterScale: 0.98,
+              );
+            },
+            child: _inCockpit
+                ? CockpitScreen(
+                    key: const ValueKey('cockpit'),
+                    connectionState: _connectionState,
+                    mode: _mode,
+                    pwmLimit: _pwmLimit,
+                    sensors: _sensors,
+                    lineError: _lineError,
+                    motorLeft: _motorLeft,
+                    motorRight: _motorRight,
+                    throttle: _throttle,
+                    steering: _steering,
+                    ledFront: _ledFront,
+                    ledRear: _ledRear,
+                    ledStrobe: _ledStrobe,
+                    strobePattern: _strobePattern,
+                    batteryV: _batteryV,
+                    pid: _pid,
+                    isFullscreen: _isFullscreen,
+                    standbyHintActive: _standbyHintActive,
+                    onBackPreflight: () {
+                      _homeEntranceCtrl.value = 1.0;
+                      _triggerEmergencyStop();
+                      setState(() => _inCockpit = false);
+                      _syncOrientation();
+                    },
+                    onToggleFullscreen: _toggleFullscreen,
+                    onSelectMode: (m) => _setRobotMode(m, sendToRobot: true),
+                    onEmergencyStop: _triggerEmergencyStop,
+                    onThrottleChanged: (t) => _setDrive(throttle: t),
+                    onSteeringChanged: (s) => _setDrive(steering: s),
+                    onKeyboardDriveChanged: (t, s) =>
+                        _setDrive(throttle: t, steering: s),
+                    onInactiveManualAttempt: _flashStandbyHint,
+                    onPwmChanged: (v) => _setPwmLimit(v, sendToRobot: true),
+                    onPwmDragStart: () => _isDraggingPwm = true,
+                    onPwmDragEnd: () => _isDraggingPwm = false,
+                    onSendLed: _sendLed,
+                    onApplyPid: _applyPid,
+                    onPidPopoverChanged: (open) => _pidPopoverOpen = open,
+                  )
+                : PreflightScreen(
+                    key: const ValueKey('preflight'),
+                    host: _socket.host,
+                    connectionState: _connectionState,
+                    currentRobotMode: _mode,
+                    selectedTargetMode: _preflightTargetMode,
+                    batteryV: _batteryV,
+                    isFullscreen: _isFullscreen,
+                    entranceAnimation: _homeEntranceCtrl,
+                    logoSlotKey: _homeLogoSlotKey,
+                    hideDockedLogo: _showingIntro,
+                    onSelectTargetMode: (m) =>
+                        setState(() => _preflightTargetMode = m),
+                    onChangeHost: (nextHost) {
+                      _socket.setHost(nextHost);
+                      setState(() {});
+                    },
+                    onToggleFullscreen: _toggleFullscreen,
+                    onLaunchCockpit: () {
+                      _homeEntranceCtrl.value = 1.0;
+                      setState(() => _inCockpit = true);
+                      _setRobotMode(_preflightTargetMode, sendToRobot: true);
+                    },
+                  ),
+          ),
+          if (_showingIntro)
+            IntroSplash(
+              targetLogoKey: _homeLogoSlotKey,
+              onMorphStart: () {
+                if (mounted && _homeEntranceCtrl.value < 1.0) {
+                  _homeEntranceCtrl.forward();
+                }
+              },
               onCompleted: () {
                 if (mounted) {
                   setState(() => _showingIntro = false);
                 }
               },
-            )
-          : AnimatedSwitcher(
-              duration: reduceMotion
-                  ? const Duration(milliseconds: 140)
-                  : AppMotion.screen,
-              reverseDuration: reduceMotion
-                  ? const Duration(milliseconds: 140)
-                  : AppMotion.screen,
-              switchInCurve: Curves.linear,
-              switchOutCurve: Curves.linear,
-              // Tight StackFit.expand prevents Preflight's scroll container from centering during switch.
-              layoutBuilder: (currentChild, previousChildren) {
-                return Stack(
-                  fit: StackFit.expand,
-                  alignment: Alignment.topCenter,
-                  children: [
-                    ...previousChildren,
-                    ?currentChild,
-                  ],
-                );
-              },
-              transitionBuilder: (child, anim) {
-                // Buka Kontrol (->) slides rightward; Kembali (<-) slides leftward.
-                return buildSequentialFadeThrough(
-                  child: child,
-                  animation: anim,
-                  reduceMotion: reduceMotion,
-                  enterSlideOffset: Offset(_inCockpit ? -0.06 : 0.06, 0),
-                  exitSlideOffset: Offset(_inCockpit ? 0.04 : -0.04, 0),
-                  enterScale: 0.98,
-                );
-              },
-              child: _inCockpit
-                  ? CockpitScreen(
-                      key: const ValueKey('cockpit'),
-                      connectionState: _connectionState,
-                      mode: _mode,
-                      pwmLimit: _pwmLimit,
-                      sensors: _sensors,
-                      lineError: _lineError,
-                      motorLeft: _motorLeft,
-                      motorRight: _motorRight,
-                      throttle: _throttle,
-                      steering: _steering,
-                      ledFront: _ledFront,
-                      ledRear: _ledRear,
-                      ledStrobe: _ledStrobe,
-                      strobePattern: _strobePattern,
-                      batteryV: _batteryV,
-                      pid: _pid,
-                      isFullscreen: _isFullscreen,
-                      standbyHintActive: _standbyHintActive,
-                      onBackPreflight: () {
-                        _playHomeIntroEntrance = false;
-                        _triggerEmergencyStop();
-                        setState(() => _inCockpit = false);
-                        _syncOrientation();
-                      },
-                      onToggleFullscreen: _toggleFullscreen,
-                      onSelectMode: (m) => _setRobotMode(m, sendToRobot: true),
-                      onEmergencyStop: _triggerEmergencyStop,
-                      onThrottleChanged: (t) => _setDrive(throttle: t),
-                      onSteeringChanged: (s) => _setDrive(steering: s),
-                      onKeyboardDriveChanged: (t, s) =>
-                          _setDrive(throttle: t, steering: s),
-                      onInactiveManualAttempt: _flashStandbyHint,
-                      onPwmChanged: (v) => _setPwmLimit(v, sendToRobot: true),
-                      onPwmDragStart: () => _isDraggingPwm = true,
-                      onPwmDragEnd: () => _isDraggingPwm = false,
-                      onSendLed: _sendLed,
-                      onApplyPid: _applyPid,
-                      onPidPopoverChanged: (open) => _pidPopoverOpen = open,
-                    )
-                  : PreflightScreen(
-                      key: const ValueKey('preflight'),
-                      host: _socket.host,
-                      connectionState: _connectionState,
-                      currentRobotMode: _mode,
-                      selectedTargetMode: _preflightTargetMode,
-                      batteryV: _batteryV,
-                      isFullscreen: _isFullscreen,
-                      animateEntrance: _playHomeIntroEntrance,
-                      onEntranceCompleted: () => _playHomeIntroEntrance = false,
-                      onSelectTargetMode: (m) =>
-                          setState(() => _preflightTargetMode = m),
-                      onChangeHost: (nextHost) {
-                        _socket.setHost(nextHost);
-                        setState(() {});
-                      },
-                      onToggleFullscreen: _toggleFullscreen,
-                      onLaunchCockpit: () {
-                        _playHomeIntroEntrance = false;
-                        setState(() => _inCockpit = true);
-                        _setRobotMode(_preflightTargetMode, sendToRobot: true);
-                      },
-                    ),
             ),
+        ],
+      ),
     );
   }
 }
