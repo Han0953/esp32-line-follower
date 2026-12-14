@@ -7,7 +7,7 @@ import '../widgets/app_icons.dart';
 import '../widgets/popovers.dart';
 import '../widgets/tactile_controls.dart';
 
-class PreflightScreen extends StatelessWidget {
+class PreflightScreen extends StatefulWidget {
   const PreflightScreen({
     super.key,
     required this.host,
@@ -20,6 +20,8 @@ class PreflightScreen extends StatelessWidget {
     required this.onChangeHost,
     required this.onToggleFullscreen,
     required this.onLaunchCockpit,
+    this.animateEntrance = false,
+    this.onEntranceCompleted,
   });
 
   final String host;
@@ -32,13 +34,80 @@ class PreflightScreen extends StatelessWidget {
   final ValueChanged<String> onChangeHost;
   final VoidCallback onToggleFullscreen;
   final VoidCallback onLaunchCockpit;
+  final bool animateEntrance;
+  final VoidCallback? onEntranceCompleted;
+
+  @override
+  State<PreflightScreen> createState() => _PreflightScreenState();
+}
+
+class _PreflightScreenState extends State<PreflightScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceCtrl;
+  bool _playedEntrance = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    if (widget.animateEntrance) {
+      _playedEntrance = true;
+      _entranceCtrl.addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          widget.onEntranceCompleted?.call();
+        }
+      });
+      _entranceCtrl.forward();
+    } else {
+      _entranceCtrl.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _stagger({required int step, required Widget child}) {
+    if (!_playedEntrance) return child;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) return child;
+
+    const starts = [0.0, 0.12, 0.24, 0.36];
+    const ends = [0.56, 0.68, 0.84, 1.0];
+    final start = starts[step.clamp(0, 3)];
+    final end = ends[step.clamp(0, 3)];
+
+    return AnimatedBuilder(
+      animation: _entranceCtrl,
+      child: child,
+      builder: (_, builtChild) {
+        final raw = ((_entranceCtrl.value - start) / (end - start)).clamp(0.0, 1.0);
+        final p = AppMotion.easeOut.transform(raw);
+        return Opacity(
+          opacity: p,
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - p) * 14.0),
+            child: Transform.scale(
+              scale: 0.985 + (0.015 * p),
+              child: builtChild,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _openHostDialog(BuildContext context) {
     showTactileDialog<void>(
       context: context,
       builder: (_) => _HostEditDialog(
-        currentHost: host,
-        onSave: onChangeHost,
+        currentHost: widget.host,
+        onSave: widget.onChangeHost,
       ),
     );
   }
@@ -102,15 +171,18 @@ class PreflightScreen extends StatelessWidget {
   }
 
   Widget _buildIdentityPanel(BuildContext context, {required bool compact}) {
-    final (wsLabel, wsColor) = switch (connectionState) {
+    final (wsLabel, wsColor) = switch (widget.connectionState) {
       RobotConnectionState.connected => ('Terhubung', AppColors.accentOnline),
       RobotConnectionState.connecting => ('Menghubungkan...', AppColors.accentAmber),
       RobotConnectionState.disconnected => ('Terputus', AppColors.accentDanger),
     };
 
-    final hasBattery = batteryV != null && batteryV!.isFinite && batteryV! > 0;
-    final lowBattery = hasBattery && batteryV! < 6.6;
-    final batteryText = hasBattery ? '${batteryV!.toStringAsFixed(2)} V' : '--.- V';
+    final hasBattery = widget.batteryV != null &&
+        widget.batteryV!.isFinite &&
+        widget.batteryV! > 0;
+    final lowBattery = hasBattery && widget.batteryV! < 6.6;
+    final batteryText =
+        hasBattery ? '${widget.batteryV!.toStringAsFixed(2)} V' : '--.- V';
     final batteryDotColor = !hasBattery
         ? AppColors.inkSecondary
         : (lowBattery ? AppColors.accentDanger : AppColors.accentOnline);
@@ -146,7 +218,7 @@ class PreflightScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    host,
+                    widget.host,
                     style: AppTextStyles.monoValue(
                       size: 11,
                       color: AppColors.inkSecondary,
@@ -163,19 +235,20 @@ class PreflightScreen extends StatelessWidget {
               ),
             ),
             TactileKeycap(
-              variant:
-                  isFullscreen ? KeycapVariant.active : KeycapVariant.normal,
+              variant: widget.isFullscreen
+                  ? KeycapVariant.active
+                  : KeycapVariant.normal,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              onPressed: onToggleFullscreen,
+              onPressed: widget.onToggleFullscreen,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppIcon(
-                    isFullscreen
+                    widget.isFullscreen
                         ? AppIconName.minimize
                         : AppIconName.maximize,
                     size: 13,
-                    color: isFullscreen
+                    color: widget.isFullscreen
                         ? AppColors.surfaceElevated
                         : AppColors.inkPrimary,
                   ),
@@ -245,7 +318,7 @@ class PreflightScreen extends StatelessWidget {
             dotColor: AppColors.accentOnline,
             icon: AppIconName.shield,
             label: 'Status Awal',
-            value: currentRobotMode.bootLabel,
+            value: widget.currentRobotMode.bootLabel,
             valueColor: AppColors.inkPrimary,
           ),
           const SizedBox(height: 6),
@@ -260,6 +333,9 @@ class PreflightScreen extends StatelessWidget {
       ),
     );
 
+    final animatedTop = _stagger(step: 0, child: topSection);
+    final animatedStatus = _stagger(step: 1, child: statusBox);
+
     return ElevatedPanel(
       padding: EdgeInsets.all(compact ? 12 : 16),
       borderRadius: 12,
@@ -272,9 +348,9 @@ class PreflightScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      topSection,
+                      animatedTop,
                       const SizedBox(height: 10),
-                      statusBox,
+                      animatedStatus,
                     ],
                   ),
                 ),
@@ -283,9 +359,9 @@ class PreflightScreen extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                topSection,
+                animatedTop,
                 const SizedBox(height: 14),
-                statusBox,
+                animatedStatus,
               ],
             ),
     );
@@ -322,8 +398,8 @@ class PreflightScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         TactileSegmentedControl<RobotMode>(
-          selectedValue: selectedTargetMode,
-          onSelected: onSelectTargetMode,
+          selectedValue: widget.selectedTargetMode,
+          onSelected: widget.onSelectTargetMode,
           verticalItem: true,
           borderRadius: 10,
           itemBorderRadius: 7,
@@ -379,8 +455,8 @@ class PreflightScreen extends StatelessWidget {
                       );
                     },
                     child: Text(
-                      selectedTargetMode.summaryLabel,
-                      key: ValueKey(selectedTargetMode),
+                      widget.selectedTargetMode.summaryLabel,
+                      key: ValueKey(widget.selectedTargetMode),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -399,7 +475,7 @@ class PreflightScreen extends StatelessWidget {
       variant: KeycapVariant.active,
       borderRadius: 10,
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 12 : 14),
-      onPressed: onLaunchCockpit,
+      onPressed: widget.onLaunchCockpit,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -419,6 +495,9 @@ class PreflightScreen extends StatelessWidget {
       ),
     );
 
+    final animatedControls = _stagger(step: 2, child: topControls);
+    final animatedLaunch = _stagger(step: 3, child: launchButton);
+
     return ElevatedPanel(
       padding: EdgeInsets.all(compact ? 12 : 16),
       borderRadius: 12,
@@ -431,9 +510,9 @@ class PreflightScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      topControls,
+                      animatedControls,
                       const SizedBox(height: 12),
-                      launchButton,
+                      animatedLaunch,
                     ],
                   ),
                 ),
@@ -442,9 +521,9 @@ class PreflightScreen extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                topControls,
+                animatedControls,
                 const SizedBox(height: 16),
-                launchButton,
+                animatedLaunch,
               ],
             ),
     );
