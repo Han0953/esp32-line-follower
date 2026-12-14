@@ -108,7 +108,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pumpWidget(
+      const LfControllerApp(autoConnect: false, showIntro: false),
+    );
     expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
 
     await tester.tap(find.text('Manual'));
@@ -136,7 +138,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pumpWidget(
+      const LfControllerApp(autoConnect: false, showIntro: false),
+    );
     await tester.tap(find.text('Otomatis'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buka Kontrol'));
@@ -157,7 +161,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pumpWidget(
+      const LfControllerApp(autoConnect: false, showIntro: false),
+    );
     final initialTop = tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
 
     await tester.tap(find.text('Buka Kontrol'));
@@ -183,7 +189,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pumpWidget(
+      const LfControllerApp(autoConnect: false, showIntro: false),
+    );
     await tester.tap(find.text('192.168.4.1'));
     await tester.pumpAndSettle(const Duration(milliseconds: 260));
 
@@ -200,7 +208,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pumpWidget(
+      const LfControllerApp(autoConnect: false, showIntro: false),
+    );
     await tester.tap(find.text('Buka Kontrol'));
     await tester.pumpAndSettle();
 
@@ -219,5 +229,32 @@ void main() {
     await tester.tap(find.text('Atur PID'));
     await tester.pumpAndSettle();
     expect(find.text('Pengaturan PID'), findsOneWidget);
+  });
+
+  testWidgets('IntroSplash plays once on boot, reveals Home with stagger, and never replays on back', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    expect(find.text('LF CONTROLLER'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1150));
+    await tester.pumpAndSettle();
+    expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
+    expect(find.text('LF CONTROLLER'), findsNothing);
+
+    await tester.tap(find.text('Buka Kontrol'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .byWidgetPredicate((w) => w.runtimeType.toString() == 'TactileKeycap')
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
+    expect(find.text('LF CONTROLLER'), findsNothing);
   });
 }
