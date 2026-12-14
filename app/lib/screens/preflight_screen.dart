@@ -644,8 +644,11 @@ class _HostEditDialogState extends State<_HostEditDialog> {
                         ),
                       ],
                       const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           TactileKeycap(
                             padding: const EdgeInsets.symmetric(
@@ -665,6 +668,7 @@ class _HostEditDialogState extends State<_HostEditDialog> {
                             ),
                           ),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               TactileKeycap(
                                 padding: const EdgeInsets.symmetric(
