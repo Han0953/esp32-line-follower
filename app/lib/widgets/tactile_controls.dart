@@ -835,47 +835,35 @@ Widget buildSequentialFadeThrough({
   double enterScale = 0.97,
   Alignment scaleAlignment = Alignment.center,
 }) {
-  // Split timeline: outgoing exits fully during 0..35%, incoming enters during 35..100%.
+  // Keep identical widget tree structure for enter and exit so child State is never recreated on exit.
   final isExiting = animation.status == AnimationStatus.reverse ||
       animation.status == AnimationStatus.dismissed;
 
-  if (isExiting) {
-    final exitAnim = CurvedAnimation(
-      parent: animation,
-      curve: const Interval(0.65, 1.0, curve: Curves.easeOut),
-    );
-    if (reduceMotion) {
-      return FadeTransition(opacity: exitAnim, child: child);
-    }
-    return FadeTransition(
-      opacity: exitAnim,
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: exitSlideOffset,
-          end: Offset.zero,
-        ).animate(exitAnim),
-        child: child,
-      ),
-    );
-  }
-
-  final enterAnim = CurvedAnimation(
+  final Animation<double> phaseAnim = CurvedAnimation(
     parent: animation,
-    curve: const Interval(0.35, 1.0, curve: AppMotion.easeOut),
+    curve: isExiting
+        ? const Interval(0.65, 1.0, curve: Curves.easeOut)
+        : const Interval(0.35, 1.0, curve: AppMotion.easeOut),
   );
-  if (reduceMotion) {
-    return FadeTransition(opacity: enterAnim, child: child);
-  }
+
+  final Animation<Offset> slideAnim = reduceMotion
+      ? const AlwaysStoppedAnimation<Offset>(Offset.zero)
+      : Tween<Offset>(
+          begin: isExiting ? exitSlideOffset : enterSlideOffset,
+          end: Offset.zero,
+        ).animate(phaseAnim);
+
+  final Animation<double> scaleAnim = (reduceMotion || isExiting)
+      ? const AlwaysStoppedAnimation<double>(1.0)
+      : Tween<double>(begin: enterScale, end: 1.0).animate(phaseAnim);
+
   return FadeTransition(
-    opacity: enterAnim,
+    opacity: phaseAnim,
     child: SlideTransition(
-      position: Tween<Offset>(
-        begin: enterSlideOffset,
-        end: Offset.zero,
-      ).animate(enterAnim),
+      position: slideAnim,
       child: ScaleTransition(
         alignment: scaleAlignment,
-        scale: Tween<double>(begin: enterScale, end: 1.0).animate(enterAnim),
+        scale: scaleAnim,
         child: child,
       ),
     ),
