@@ -1,12 +1,12 @@
 {
-    "name": "lf_controller",
-    "short_name": "lf_controller",
+    "name": "LF Controller",
+    "short_name": "LF Controller",
     "start_url": ".",
-    "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "display": "fullscreen",
+    "background_color": "#F3F2EE",
+    "theme_color": "#F3F2EE",
+    "description": "ESP32 Dual-Mode Line Follower Controller",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
