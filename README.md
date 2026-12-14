@@ -9,6 +9,7 @@ Purwarupa robot beroda dua (*2WD differential drive*) berbasis **ESP32** dengan 
 ```text
 esp32-line-follower/
 ├── agent/       # Spesifikasi teknis, arsitektur, desain, wiring, & roadmap
+├── app/         # Aplikasi Android native & preview browser (Flutter / Dart)
 ├── firmware/    # Firmware Rust (esp-idf-svc, FreeRTOS, Wi-Fi SoftAP, HTTP/WS)
 └── web/         # Dashboard kontrol TypeScript + Vite (singlefile + gzip < 50 KB)
 ```
@@ -18,7 +19,8 @@ esp32-line-follower/
 - **Mikrokontroler:** ESP32 38-Pin dengan Antena Eksternal (`ESP32-WROOM-32U`) + 38-Pin Expansion Board
 - **Driver & Sensor:** L298N Dual H-Bridge + TCRT5000 5-Channel IR Array
 - **Firmware:** Rust (`xtensa-esp32-espidf`, `esp-idf-svc`, `serde_json`)
-- **Frontend:** Vanilla TypeScript, Vite (`vite-plugin-singlefile`), Tailwind CSS, Gzip
+- **Frontend Web:** Vanilla TypeScript, Vite (`vite-plugin-singlefile`), Tailwind CSS, Gzip
+- **Aplikasi Android (`LF Controller`):** Flutter (Dart), `web_socket_channel`, Android Auto-Bind Wi-Fi
 
 ## Urutan Build
 
@@ -37,6 +39,17 @@ esp32-line-follower/
    cargo build --release
    cargo espflash flash --release --monitor
    ```
+
+3. **Preview & Build Aplikasi Android (`app/` — LF Controller):**
+   ```bash
+   cd app
+   flutter pub get
+   # Uji cepat tampilan & interaksi di browser Chrome:
+   flutter run -d chrome
+   # Build APK Android release:
+   flutter build apk --release
+   ```
+   Output APK tersedia di `app/build/app/outputs/flutter-apk/app-release.apk`.
 
 ## Dokumentasi Lengkap
 
