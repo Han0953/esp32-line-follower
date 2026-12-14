@@ -699,93 +699,96 @@ class QuickGuideDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: _PopoverShell(
+    return SafeArea(
+      child: Center(
+        child: Padding(
           padding: const EdgeInsets.all(16),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _PopoverShell(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Panduan Singkat Penggunaan',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.inkPrimary,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Panduan Singkat Penggunaan',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.inkPrimary,
+                          ),
+                        ),
+                        TactileKeycap(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text(
+                            'Tutup',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                     ),
-                    TactileKeycap(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
-                        'Tutup',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, color: AppColors.borderHairline),
+                    const SizedBox(height: 10),
+                    const RecessedWell(
+                      padding: EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _GuideRow(
+                            icon: AppIconName.manual,
+                            color: AppColors.accentActive,
+                            title: 'Mode Manual (Landscape): ',
+                            body:
+                                'Gunakan jempol kiri untuk maju/mundur dan jempol kanan untuk belok kiri/kanan. Saat tombol dilepas, robot otomatis berhenti.',
+                          ),
+                          SizedBox(height: 10),
+                          _GuideRow(
+                            icon: AppIconName.auto,
+                            color: AppColors.accentActive,
+                            title: 'Mode Otomatis (Portrait / Landscape): ',
+                            body:
+                                'Robot mengikuti garis hitam dengan kecepatan adaptif (cepat di lurus, melambat di tikungan). Bisa juga diaktifkan lewat tombol fisik di robot.',
+                          ),
+                          SizedBox(height: 10),
+                          _GuideRow(
+                            icon: AppIconName.sliders,
+                            color: AppColors.accentAmber,
+                            title: 'Atur PID: ',
+                            body:
+                                'Mengatur kehalusan belok mode Otomatis: Kp (respons belok), Ki (koreksi penyimpangan lama), dan Kd (peredam goyangan). Pilih preset atau ubah angka lalu tekan Simpan.',
+                          ),
+                          SizedBox(height: 10),
+                          _GuideRow(
+                            icon: AppIconName.lights,
+                            color: AppColors.accentOnline,
+                            title: 'Lampu & Kecepatan: ',
+                            body:
+                                'Buka menu Lampu untuk Lampu Depan, Belakang, dan 5 pola Strobo Biru, serta geser slider untuk membatasi kecepatan motor.',
+                          ),
+                          SizedBox(height: 10),
+                          _GuideRow(
+                            icon: AppIconName.stop,
+                            color: AppColors.accentDanger,
+                            title: 'Tombol STOP: ',
+                            body:
+                                'Tekan kapan saja di layar (atau tombol fisik saat mode Otomatis) untuk langsung mematikan kedua motor.',
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                const Divider(height: 1, color: AppColors.borderHairline),
-                const SizedBox(height: 10),
-                const RecessedWell(
-                  padding: EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _GuideRow(
-                        icon: AppIconName.manual,
-                        color: AppColors.accentActive,
-                        title: 'Mode Manual (Landscape): ',
-                        body:
-                            'Gunakan jempol kiri untuk maju/mundur dan jempol kanan untuk belok kiri/kanan. Saat tombol dilepas, robot otomatis berhenti.',
-                      ),
-                      SizedBox(height: 10),
-                      _GuideRow(
-                        icon: AppIconName.auto,
-                        color: AppColors.accentActive,
-                        title: 'Mode Otomatis (Portrait / Landscape): ',
-                        body:
-                            'Robot mengikuti garis hitam dengan kecepatan adaptif (cepat di lurus, melambat di tikungan). Bisa juga diaktifkan lewat tombol fisik di robot.',
-                      ),
-                      SizedBox(height: 10),
-                      _GuideRow(
-                        icon: AppIconName.sliders,
-                        color: AppColors.accentAmber,
-                        title: 'Atur PID: ',
-                        body:
-                            'Mengatur kehalusan belok mode Otomatis: Kp (respons belok), Ki (koreksi penyimpangan lama), dan Kd (peredam goyangan). Pilih preset atau ubah angka lalu tekan Simpan.',
-                      ),
-                      SizedBox(height: 10),
-                      _GuideRow(
-                        icon: AppIconName.lights,
-                        color: AppColors.accentOnline,
-                        title: 'Lampu & Kecepatan: ',
-                        body:
-                            'Buka menu Lampu untuk Lampu Depan, Belakang, dan 5 pola Strobo Biru, serta geser slider untuk membatasi kecepatan motor.',
-                      ),
-                      SizedBox(height: 10),
-                      _GuideRow(
-                        icon: AppIconName.stop,
-                        color: AppColors.accentDanger,
-                        title: 'Tombol STOP: ',
-                        body:
-                            'Tekan kapan saja di layar (atau tombol fisik saat mode Otomatis) untuk langsung mematikan kedua motor.',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
