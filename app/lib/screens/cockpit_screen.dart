@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../models/robot_models.dart';
@@ -312,7 +312,11 @@ class _CockpitScreenState extends State<CockpitScreen> {
                   ),
                 ),
                 if (_lightsOpen || _pidOpen)
-                  Positioned.fill(
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: isPortrait ? 72 : 58,
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onTap: _closePopovers,
@@ -624,31 +628,40 @@ class _CockpitScreenState extends State<CockpitScreen> {
     const weights = ['-2', '-1', '0', '+1', '+2'];
 
     return ElevatedPanel(
-      padding: EdgeInsets.all(isPortrait ? 12 : 9),
+      padding: EdgeInsets.all(isPortrait ? 12 : 7),
       borderRadius: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Sensor Garis (S1 - S5)',
-                style: AppTextStyles.microLabel(size: isPortrait ? 12 : 11),
+              Expanded(
+                child: Text(
+                  'Sensor Garis (S1 - S5)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.microLabel(size: isPortrait ? 12 : 10.5),
+                ),
               ),
-              Text(
-                statusText,
-                style: AppTextStyles.monoValue(
-                  size: isPortrait ? 12.5 : 11.5,
-                  color: statusColor,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  statusText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTextStyles.monoValue(
+                    size: isPortrait ? 12.5 : 11,
+                    color: statusColor,
+                  ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: isPortrait ? 10 : 6),
+          SizedBox(height: isPortrait ? 10 : 5),
           Expanded(
             child: RecessedWell(
-              padding: const EdgeInsets.all(6),
+              padding: EdgeInsets.all(isPortrait ? 6 : 4),
               borderRadius: 8,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -662,15 +675,18 @@ class _CockpitScreenState extends State<CockpitScreen> {
                         large: isPortrait,
                       ),
                     ),
-                    if (i < 4) const SizedBox(width: 6),
+                    if (i < 4) const SizedBox(width: 5),
                   ],
                 ],
               ),
             ),
           ),
-          SizedBox(height: isPortrait ? 10 : 6),
+          SizedBox(height: isPortrait ? 10 : 5),
           RecessedWell(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: isPortrait ? 10 : 8,
+              vertical: isPortrait ? 6 : 4,
+            ),
             borderRadius: 6,
             child: IntrinsicHeight(
               child: Row(
@@ -1005,34 +1021,40 @@ class _SensorCell extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: large ? 13 : 11,
-              fontWeight: FontWeight.w700,
-              color: fg,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: large ? 13 : 10.5,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
             ),
-          ),
-          Container(
-            width: large ? 12 : 9,
-            height: large ? 12 : 9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: fg.withValues(alpha: detected ? 0.95 : 0.45),
+            SizedBox(height: large ? 6 : 2),
+            Container(
+              width: large ? 12 : 8,
+              height: large ? 12 : 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: fg.withValues(alpha: detected ? 0.95 : 0.45),
+              ),
             ),
-          ),
-          Text(
-            weight,
-            style: AppTextStyles.monoValue(
-              size: large ? 11.5 : 10,
-              color: fg,
-              weight: FontWeight.w600,
+            SizedBox(height: large ? 6 : 2),
+            Text(
+              weight,
+              style: AppTextStyles.monoValue(
+                size: large ? 11.5 : 9.5,
+                color: fg,
+                weight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

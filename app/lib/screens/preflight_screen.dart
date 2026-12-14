@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/robot_models.dart';
 import '../services/robot_socket.dart';
@@ -118,7 +118,7 @@ class PreflightScreen extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Wrap(
-          spacing: 8,
+          spacing: 6,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: WrapAlignment.spaceBetween,
@@ -135,62 +135,56 @@ class PreflightScreen extends StatelessWidget {
                 ),
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TactileKeycap(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  onPressed: () => _openHostDialog(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        host,
-                        style: AppTextStyles.monoValue(
-                          size: 11,
-                          color: AppColors.inkSecondary,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const AppIcon(
-                        AppIconName.edit,
-                        size: 12,
-                        color: AppColors.inkSecondary,
-                      ),
-                    ],
+            TactileKeycap(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              onPressed: () => _openHostDialog(context),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    host,
+                    style: AppTextStyles.monoValue(
+                      size: 11,
+                      color: AppColors.inkSecondary,
+                      weight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                TactileKeycap(
-                  variant:
-                      isFullscreen ? KeycapVariant.active : KeycapVariant.normal,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  onPressed: onToggleFullscreen,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppIcon(
-                        isFullscreen
-                            ? AppIconName.minimize
-                            : AppIconName.maximize,
-                        size: 13,
-                        color: isFullscreen
-                            ? AppColors.surfaceElevated
-                            : AppColors.inkPrimary,
-                      ),
-                      const SizedBox(width: 4),
-                      const Text(
-                        'Layar Penuh',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 5),
+                  const AppIcon(
+                    AppIconName.edit,
+                    size: 12,
+                    color: AppColors.inkSecondary,
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            TactileKeycap(
+              variant:
+                  isFullscreen ? KeycapVariant.active : KeycapVariant.normal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              onPressed: onToggleFullscreen,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(
+                    isFullscreen
+                        ? AppIconName.minimize
+                        : AppIconName.maximize,
+                    size: 13,
+                    color: isFullscreen
+                        ? AppColors.surfaceElevated
+                        : AppColors.inkPrimary,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Layar Penuh',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -298,8 +292,11 @@ class PreflightScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
           children: [
             Text('PILIH MODE AWAL', style: AppTextStyles.microLabel(size: 10.5)),
             TactileKeycap(
@@ -359,15 +356,20 @@ class PreflightScreen extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         RecessedWell(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           borderRadius: 8,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Mode Dipilih', style: AppTextStyles.microLabel()),
-              Text(
-                selectedTargetMode.summaryLabel,
-                style: AppTextStyles.monoValue(size: 12),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  selectedTargetMode.summaryLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTextStyles.monoValue(size: 11.5),
+                ),
               ),
             ],
           ),
@@ -452,34 +454,39 @@ class _StatusRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       borderRadius: 6,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: dotColor,
-                ),
-              ),
-              const SizedBox(width: 8),
-              AppIcon(icon, size: 15, color: AppColors.inkPrimary),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.inkPrimary,
-                ),
-              ),
-            ],
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: dotColor,
+            ),
           ),
-          Text(
-            value,
-            style: AppTextStyles.monoValue(size: 12, color: valueColor),
+          const SizedBox(width: 8),
+          AppIcon(icon, size: 15, color: AppColors.inkPrimary),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.inkPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: AppTextStyles.monoValue(size: 11.5, color: valueColor),
+            ),
           ),
         ],
       ),
