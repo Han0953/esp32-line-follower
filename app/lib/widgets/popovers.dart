@@ -484,29 +484,39 @@ class _PidPopoverPanelState extends State<PidPopoverPanel> {
                 ],
               ),
             ),
-            if (_dropdownOpen) ...[
-              const SizedBox(height: 4),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.borderHover),
-                ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < kPidPresets.length; i++) ...[
-                      _PresetOptionTile(
-                        preset: kPidPresets[i],
-                        selected: kPidPresets[i].id == _selectedPresetId,
-                        onTap: () => _selectPreset(kPidPresets[i]),
+            AnimatedSize(
+              duration: AppMotion.popover,
+              curve: AppMotion.easeOut,
+              alignment: Alignment.topCenter,
+              child: _dropdownOpen
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.borderHover),
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < kPidPresets.length; i++) ...[
+                              _PresetOptionTile(
+                                preset: kPidPresets[i],
+                                selected: kPidPresets[i].id == _selectedPresetId,
+                                onTap: () => _selectPreset(kPidPresets[i]),
+                              ),
+                              if (i < kPidPresets.length - 1)
+                                const Divider(
+                                  height: 1,
+                                  color: AppColors.borderHairline,
+                                ),
+                            ],
+                          ],
+                        ),
                       ),
-                      if (i < kPidPresets.length - 1)
-                        const Divider(height: 1, color: AppColors.borderHairline),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
