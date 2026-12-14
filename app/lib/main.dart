@@ -1,121 +1,411 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import 'models/robot_models.dart';
+import 'screens/cockpit_screen.dart';
+import 'screens/preflight_screen.dart';
+import 'services/robot_socket.dart';
+import 'services/wifi_binder.dart';
+import 'theme/app_theme.dart';
 
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: AppColors.bgChassis,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: AppColors.bgChassis,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
+  runApp(const LfControllerApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class LfControllerApp extends StatelessWidget {
+  const LfControllerApp({super.key, this.autoConnect = true});
 
-  // This widget is the root of your application.
+  final bool autoConnect;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'LF Controller',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      home: RobotShell(autoConnect: autoConnect),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class RobotShell extends StatefulWidget {
+  const RobotShell({super.key, this.autoConnect = true});
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+  final bool autoConnect;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<RobotShell> createState() => _RobotShellState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
+  static const int _telemetrySyncLockMs = 400;
 
-  void _incrementCounter() {
+  late final RobotSocket _socket;
+
+  bool _inCockpit = false;
+  RobotMode _preflightTargetMode = RobotMode.stop;
+  RobotConnectionState _connectionState = RobotConnectionState.disconnected;
+
+  RobotMode _mode = RobotMode.stop;
+  int _pwmLimit = kDefaultPwmLimit;
+  List<int> _sensors = const [0, 0, 0, 0, 0];
+  double _lineError = 0.0;
+  double _motorLeft = 0.0;
+  double _motorRight = 0.0;
+  int _throttle = 0;
+  int _steering = 0;
+
+  bool _ledFront = false;
+  bool _ledRear = false;
+  bool _ledStrobe = false;
+  int _strobePattern = 1;
+  double? _batteryV;
+  PidParams _pid = PidParams.defaults;
+
+  bool _isFullscreen = false;
+  bool _isDraggingPwm = false;
+  bool _pidPopoverOpen = false;
+  bool _standbyHintActive = false;
+
+  int _modeSyncLockUntil = 0;
+  int _pwmSyncLockUntil = 0;
+  int _ledSyncLockUntil = 0;
+  Timer? _standbyHintTimer;
+
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    _socket = RobotSocket(
+      onConnectionChange: _handleConnectionChange,
+      onTelemetry: _applyTelemetry,
+    );
+
+    if (widget.autoConnect) {
+      unawaited(_startPlatformAndSocket());
+    }
+  }
+
+  Future<void> _startPlatformAndSocket() async {
+    await WifiBinder.bindToWifi();
+    if (mounted) {
+      _socket.connect();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _resetManualDrive();
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        unawaited(WifiBinder.unbindWifi());
+      }
+    } else if (state == AppLifecycleState.resumed && widget.autoConnect) {
+      unawaited(WifiBinder.bindToWifi());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _standbyHintTimer?.cancel();
+    _socket.dispose();
+    unawaited(WifiBinder.unbindWifi());
+    super.dispose();
+  }
+
+  void _handleConnectionChange(RobotConnectionState next) {
+    if (!mounted) return;
+    setState(() => _connectionState = next);
+  }
+
+  void _syncOrientation() {
+    if (!_isAndroid) return;
+    final needsLandscape = _inCockpit && _mode == RobotMode.manual;
+    if (needsLandscape) {
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]),
+      );
+    } else {
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]),
+      );
+    }
+  }
+
+  void _toggleFullscreen() {
+    final next = !_isFullscreen;
+    setState(() => _isFullscreen = next);
+    if (_isAndroid) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          next ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+        ),
+      );
+    }
+  }
+
+  void _resetManualDrive() {
+    if (_throttle != 0 || _steering != 0) {
+      setState(() {
+        _throttle = 0;
+        _steering = 0;
+      });
+    }
+    _socket.setManualDrive(0, 0);
+  }
+
+  void _setRobotMode(RobotMode target, {bool sendToRobot = true}) {
+    if (_mode != target) {
+      _resetManualDrive();
+    }
+    setState(() => _mode = target);
+    _syncOrientation();
+
+    if (sendToRobot) {
+      _modeSyncLockUntil =
+          DateTime.now().millisecondsSinceEpoch + _telemetrySyncLockMs;
+      _socket.sendMode(target);
+    }
+  }
+
+  void _triggerEmergencyStop() {
+    _resetManualDrive();
+    _modeSyncLockUntil =
+        DateTime.now().millisecondsSinceEpoch + _telemetrySyncLockMs;
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _mode = RobotMode.stop;
+      _motorLeft = 0;
+      _motorRight = 0;
     });
+    _syncOrientation();
+    _socket.sendEmergencyStop();
+  }
+
+  void _flashStandbyHint() {
+    _standbyHintTimer?.cancel();
+    setState(() => _standbyHintActive = true);
+    _standbyHintTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) {
+        setState(() => _standbyHintActive = false);
+      }
+    });
+  }
+
+  void _setDrive({int? throttle, int? steering}) {
+    final nextT = throttle ?? _throttle;
+    final nextS = steering ?? _steering;
+    if (nextT == _throttle && nextS == _steering) return;
+    setState(() {
+      _throttle = nextT;
+      _steering = nextS;
+    });
+    _socket.setManualDrive(nextT, nextS);
+  }
+
+  void _setPwmLimit(int value, {required bool sendToRobot}) {
+    final clamped = value.clamp(0, 100);
+    final changed = clamped != _pwmLimit;
+    setState(() => _pwmLimit = clamped);
+    if (sendToRobot && changed) {
+      _pwmSyncLockUntil =
+          DateTime.now().millisecondsSinceEpoch + _telemetrySyncLockMs;
+      _socket.sendPwmLimit(clamped);
+    }
+  }
+
+  void _sendLed({
+    required bool front,
+    required bool rear,
+    required bool strobe,
+    required int pattern,
+  }) {
+    final nextPattern = clampStrobePattern(pattern);
+    _ledSyncLockUntil =
+        DateTime.now().millisecondsSinceEpoch + _telemetrySyncLockMs;
+    setState(() {
+      _ledFront = front;
+      _ledRear = rear;
+      _ledStrobe = strobe;
+      _strobePattern = nextPattern;
+    });
+    _socket.sendLed(
+      front: front,
+      rear: rear,
+      strobe: strobe,
+      strobePattern: nextPattern,
+    );
+  }
+
+  void _applyPid(PidParams nextPid) {
+    setState(() => _pid = nextPid);
+    _socket.sendPid(nextPid);
+  }
+
+  void _applyTelemetry(TelemetryMessage msg) {
+    if (!mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    var nextMode = _mode;
+    if (msg.mode == _mode) {
+      _modeSyncLockUntil = 0;
+    } else if (now >= _modeSyncLockUntil) {
+      nextMode = msg.mode;
+    }
+
+    var nextPwm = _pwmLimit;
+    if (msg.pwmLimit == _pwmLimit) {
+      _pwmSyncLockUntil = 0;
+    } else if (!_isDraggingPwm && now >= _pwmSyncLockUntil) {
+      nextPwm = msg.pwmLimit;
+    }
+
+    var nextFront = _ledFront;
+    var nextRear = _ledRear;
+    var nextStrobe = _ledStrobe;
+    var nextPattern = _strobePattern;
+    if (msg.ledFront == _ledFront &&
+        msg.ledRear == _ledRear &&
+        msg.ledStrobe == _ledStrobe &&
+        msg.ledStrobePattern == _strobePattern) {
+      _ledSyncLockUntil = 0;
+    } else if (now >= _ledSyncLockUntil) {
+      nextFront = msg.ledFront;
+      nextRear = msg.ledRear;
+      nextStrobe = msg.ledStrobe;
+      nextPattern = msg.ledStrobePattern;
+    }
+
+    final modeChanged = nextMode != _mode;
+    if (modeChanged) {
+      _resetManualDrive();
+    }
+
+    setState(() {
+      _mode = nextMode;
+      _pwmLimit = nextPwm;
+      _sensors = msg.sensors;
+      _lineError = msg.lineError;
+      _motorLeft = msg.motorLeft;
+      _motorRight = msg.motorRight;
+      _ledFront = nextFront;
+      _ledRear = nextRear;
+      _ledStrobe = nextStrobe;
+      _strobePattern = nextPattern;
+      _batteryV = msg.batteryV;
+      if (!_pidPopoverOpen) {
+        _pid = msg.pid;
+      }
+    });
+
+    if (modeChanged) {
+      _syncOrientation();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      backgroundColor: AppColors.bgChassis,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, anim) {
+          return FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.98, end: 1.0).animate(anim),
+              child: child,
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+          );
+        },
+        child: _inCockpit
+            ? CockpitScreen(
+                key: const ValueKey('cockpit'),
+                connectionState: _connectionState,
+                mode: _mode,
+                pwmLimit: _pwmLimit,
+                sensors: _sensors,
+                lineError: _lineError,
+                motorLeft: _motorLeft,
+                motorRight: _motorRight,
+                throttle: _throttle,
+                steering: _steering,
+                ledFront: _ledFront,
+                ledRear: _ledRear,
+                ledStrobe: _ledStrobe,
+                strobePattern: _strobePattern,
+                batteryV: _batteryV,
+                pid: _pid,
+                isFullscreen: _isFullscreen,
+                standbyHintActive: _standbyHintActive,
+                onBackPreflight: () {
+                  _triggerEmergencyStop();
+                  setState(() => _inCockpit = false);
+                  _syncOrientation();
+                },
+                onToggleFullscreen: _toggleFullscreen,
+                onSelectMode: (m) => _setRobotMode(m, sendToRobot: true),
+                onEmergencyStop: _triggerEmergencyStop,
+                onThrottleChanged: (t) => _setDrive(throttle: t),
+                onSteeringChanged: (s) => _setDrive(steering: s),
+                onKeyboardDriveChanged: (t, s) =>
+                    _setDrive(throttle: t, steering: s),
+                onInactiveManualAttempt: _flashStandbyHint,
+                onPwmChanged: (v) => _setPwmLimit(v, sendToRobot: true),
+                onPwmDragStart: () => _isDraggingPwm = true,
+                onPwmDragEnd: () => _isDraggingPwm = false,
+                onSendLed: _sendLed,
+                onApplyPid: _applyPid,
+                onPidPopoverChanged: (open) => _pidPopoverOpen = open,
+              )
+            : PreflightScreen(
+                key: const ValueKey('preflight'),
+                host: _socket.host,
+                connectionState: _connectionState,
+                currentRobotMode: _mode,
+                selectedTargetMode: _preflightTargetMode,
+                batteryV: _batteryV,
+                isFullscreen: _isFullscreen,
+                onSelectTargetMode: (m) =>
+                    setState(() => _preflightTargetMode = m),
+                onChangeHost: (nextHost) {
+                  _socket.setHost(nextHost);
+                  setState(() {});
+                },
+                onToggleFullscreen: _toggleFullscreen,
+                onLaunchCockpit: () {
+                  setState(() => _inCockpit = true);
+                  _setRobotMode(_preflightTargetMode, sendToRobot: true);
+                },
+              ),
       ),
     );
   }

@@ -1,0 +1,152 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lf_controller/main.dart';
+import 'package:lf_controller/models/robot_models.dart';
+
+void main() {
+  group('ClientMessage JSON encoding', () {
+    test('encodes mode, stop, move, pwm_limit, led, and pid contracts', () {
+      expect(
+        jsonDecode(ClientMessage.mode(RobotMode.auto)),
+        {'type': 'mode', 'mode': 'AUTO'},
+      );
+      expect(jsonDecode(ClientMessage.stop()), {'type': 'stop'});
+      expect(
+        jsonDecode(ClientMessage.move(throttle: 150, steering: -140)),
+        {'type': 'move', 'throttle': 100, 'steering': -100},
+      );
+      expect(
+        jsonDecode(ClientMessage.pwmLimit(120)),
+        {'type': 'pwm_limit', 'value': 100},
+      );
+      expect(
+        jsonDecode(
+          ClientMessage.led(
+            front: true,
+            rear: false,
+            strobe: true,
+            strobePattern: 9,
+          ),
+        ),
+        {
+          'type': 'led',
+          'front': true,
+          'rear': false,
+          'strobe': true,
+          'strobe_pattern': 1,
+        },
+      );
+      expect(
+        jsonDecode(ClientMessage.pid(const PidParams(kp: 35, ki: 0.5, kd: 14))),
+        {'type': 'pid', 'kp': 35.0, 'ki': 0.5, 'kd': 14.0},
+      );
+    });
+  });
+
+  group('TelemetryMessage.tryParse', () {
+    test('parses valid ESP32 telemetry payload', () {
+      const payload = '''
+      {
+        "type": "telemetry",
+        "mode": "AUTO",
+        "pwm_limit": 75,
+        "sensors": [0, 1, 1, 0, 0],
+        "line_error": -0.5,
+        "motor_left": 55,
+        "motor_right": 75,
+        "led_front": true,
+        "led_rear": false,
+        "led_strobe": true,
+        "led_strobe_pattern": 3,
+        "battery_v": 7.85,
+        "pid": { "kp": 48.0, "ki": 0.8, "kd": 22.0 }
+      }
+      ''';
+
+      final msg = TelemetryMessage.tryParse(payload);
+      expect(msg, isNotNull);
+      expect(msg!.mode, RobotMode.auto);
+      expect(msg.pwmLimit, 75);
+      expect(msg.sensors, [0, 1, 1, 0, 0]);
+      expect(msg.lineError, -0.5);
+      expect(msg.ledStrobe, isTrue);
+      expect(msg.ledStrobePattern, 3);
+      expect(msg.batteryV, 7.85);
+      expect(findMatchingPidPreset(msg.pid)?.label, 'Tikungan Tajam');
+    });
+
+    test('rejects malformed JSON and invalid sensor tuples without throwing', () {
+      expect(TelemetryMessage.tryParse('{broken json'), isNull);
+      expect(TelemetryMessage.tryParse('{"type":"other"}'), isNull);
+      expect(
+        TelemetryMessage.tryParse(
+          '{"type":"telemetry","mode":"STOP","pwm_limit":80,"sensors":[0,1,2,0,0],"line_error":0,"motor_left":0,"motor_right":0,"led_front":false,"led_rear":false,"battery_v":7.4,"pid":{"kp":35,"ki":0.5,"kd":14}}',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('Robot host validation', () {
+    test('accepts IPv4, IPv4:port, and cleans ws/http prefixes', () {
+      expect(normalizeRobotHost(' ws://192.168.4.1/ws '), '192.168.4.1');
+      expect(isValidRobotHost('192.168.4.1'), isTrue);
+      expect(isValidRobotHost('192.168.4.1:8080'), isTrue);
+      expect(isValidRobotHost('localhost:3000'), isTrue);
+      expect(isValidRobotHost('999.168.4.1'), isFalse);
+      expect(isValidRobotHost('192.168.4.1:99999'), isFalse);
+      expect(isValidRobotHost(''), isFalse);
+    });
+  });
+
+  testWidgets('Landscape 844x390: Preflight -> Cockpit Manual, Lights & PID popovers without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
+
+    await tester.tap(find.text('Manual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka Kontrol'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Maju / Mundur'), findsOneWidget);
+    expect(find.text('Belok'), findsOneWidget);
+    expect(find.text('Sensor Garis (S1 - S5)'), findsOneWidget);
+
+    await tester.tap(find.text('Lampu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kontrol Lampu'), findsOneWidget);
+
+    await tester.tap(find.text('Atur PID'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pengaturan PID'), findsOneWidget);
+  });
+
+  testWidgets('Portrait 390x844: Auto works in portrait and Manual triggers Portrait Guard', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.tap(find.text('Otomatis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka Kontrol'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sensor Garis (S1 - S5)'), findsOneWidget);
+    expect(find.text('Adaptif'), findsOneWidget);
+
+    await tester.tap(find.text('Manual'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Putar HP ke Landscape'), findsOneWidget);
+  });
+}
