@@ -222,147 +222,282 @@ class _CockpitScreenState extends State<CockpitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final hasPopover = _lightsOpen || _pidOpen;
+
     return Focus(
       focusNode: _keyboardFocus,
       onKeyEvent: _handleKeyEvent,
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isPortrait = constraints.maxHeight > constraints.maxWidth;
-            final isManual = widget.mode == RobotMode.manual;
+      child: SizedBox.expand(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isPortrait = constraints.maxHeight > constraints.maxWidth;
+              final isManual = widget.mode == RobotMode.manual;
+              final showPortraitGuard = isManual && isPortrait;
+              final pad = isPortrait ? 12.0 : 8.0;
+              final gap = isPortrait ? 12.0 : 8.0;
 
-            if (isManual && isPortrait) {
-              return _PortraitGuardView(
-                onSelectAuto: () => widget.onSelectMode(RobotMode.auto),
-                onEmergencyStop: widget.onEmergencyStop,
-              );
-            }
-
-            final pad = isPortrait ? 12.0 : 8.0;
-            final gap = isPortrait ? 12.0 : 8.0;
-
-            return Stack(
-              children: [
-                Padding(
-                  padding: EdgeInsets.all(pad),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHudBar(isPortrait: isPortrait),
-                      SizedBox(height: gap),
-                      Expanded(
-                        child: isManual
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
+              final cockpitBody = Stack(
+                key: const ValueKey('cockpit-active'),
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(pad),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHudBar(isPortrait: isPortrait),
+                        SizedBox(height: gap),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: reduceMotion
+                                ? const Duration(milliseconds: 120)
+                                : AppMotion.tabSlide,
+                            reverseDuration: const Duration(milliseconds: 170),
+                            switchInCurve: AppMotion.easeOut,
+                            switchOutCurve: AppMotion.easeOut,
+                            layoutBuilder: (currentChild, previousChildren) {
+                              return Stack(
+                                fit: StackFit.expand,
                                 children: [
-                                  Expanded(
-                                    flex: 27,
-                                    child: DualThumbAxisPad(
-                                      title: 'Maju / Mundur',
-                                      axis: Axis.vertical,
-                                      value: widget.throttle,
-                                      enabled: isManual,
-                                      positiveLabel: 'Maju',
-                                      negativeLabel: 'Mundur',
-                                      positiveIcon: AppIconName.arrowUp,
-                                      negativeIcon: AppIconName.arrowDown,
-                                      onChanged: widget.onThrottleChanged,
-                                      onInactiveAttempt:
-                                          widget.onInactiveManualAttempt,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 46,
-                                    child: _buildCenterColumn(
-                                      isPortrait: false,
-                                      compact: true,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 27,
-                                    child: DualThumbAxisPad(
-                                      title: 'Belok',
-                                      axis: Axis.horizontal,
-                                      value: widget.steering,
-                                      enabled: isManual,
-                                      positiveLabel: 'Kanan',
-                                      negativeLabel: 'Kiri',
-                                      positiveIcon: AppIconName.arrowRight,
-                                      negativeIcon: AppIconName.arrowLeft,
-                                      onChanged: widget.onSteeringChanged,
-                                      onInactiveAttempt:
-                                          widget.onInactiveManualAttempt,
-                                    ),
-                                  ),
+                                  ...previousChildren,
+                                  if (currentChild != null) currentChild,
                                 ],
-                              )
-                            : Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 560),
-                                  child: _buildCenterColumn(
-                                    isPortrait: isPortrait,
-                                    compact: !isPortrait,
-                                  ),
+                              );
+                            },
+                            transitionBuilder: (child, anim) {
+                              if (reduceMotion) {
+                                return FadeTransition(opacity: anim, child: child);
+                              }
+                              return FadeTransition(
+                                opacity: anim,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(begin: 0.97, end: 1.0)
+                                      .animate(anim),
+                                  child: child,
                                 ),
-                              ),
-                      ),
-                    ],
+                              );
+                            },
+                            child: isManual
+                                ? Row(
+                                    key: const ValueKey('layout-manual'),
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        flex: 27,
+                                        child: DualThumbAxisPad(
+                                          title: 'Maju / Mundur',
+                                          axis: Axis.vertical,
+                                          value: widget.throttle,
+                                          enabled: isManual,
+                                          positiveLabel: 'Maju',
+                                          negativeLabel: 'Mundur',
+                                          positiveIcon: AppIconName.arrowUp,
+                                          negativeIcon: AppIconName.arrowDown,
+                                          onChanged: widget.onThrottleChanged,
+                                          onInactiveAttempt:
+                                              widget.onInactiveManualAttempt,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        flex: 46,
+                                        child: _buildCenterColumn(
+                                          isPortrait: false,
+                                          compact: true,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        flex: 27,
+                                        child: DualThumbAxisPad(
+                                          title: 'Belok',
+                                          axis: Axis.horizontal,
+                                          value: widget.steering,
+                                          enabled: isManual,
+                                          positiveLabel: 'Kanan',
+                                          negativeLabel: 'Kiri',
+                                          positiveIcon: AppIconName.arrowRight,
+                                          negativeIcon: AppIconName.arrowLeft,
+                                          onChanged: widget.onSteeringChanged,
+                                          onInactiveAttempt:
+                                              widget.onInactiveManualAttempt,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Center(
+                                    key: const ValueKey('layout-centered'),
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 560),
+                                      child: _buildCenterColumn(
+                                        isPortrait: isPortrait,
+                                        compact: !isPortrait,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (_lightsOpen || _pidOpen)
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
                     bottom: isPortrait ? 72 : 58,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTap: _closePopovers,
+                    child: IgnorePointer(
+                      ignoring: !hasPopover,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: _closePopovers,
+                        child: AnimatedContainer(
+                          duration: AppMotion.fast,
+                          curve: AppMotion.easeOut,
+                          color: hasPopover
+                              ? const Color(0x1416171A)
+                              : Colors.transparent,
+                        ),
+                      ),
                     ),
                   ),
-                if (_lightsOpen || _pidOpen)
                   Positioned.fill(
-                    child: Padding(
-                      padding: EdgeInsets.all(pad),
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            bottom: isPortrait ? 66 : 56,
-                          ),
-                          child: FractionallySizedBox(
-                            widthFactor: isManual ? 0.48 : 1.0,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: 540,
-                                maxHeight: constraints.maxHeight -
-                                    (isPortrait ? 180 : 112),
+                    child: IgnorePointer(
+                      ignoring: !hasPopover,
+                      child: Padding(
+                        padding: EdgeInsets.all(pad),
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              bottom: isPortrait ? 66 : 56,
+                            ),
+                            child: FractionallySizedBox(
+                              widthFactor: isManual ? 0.48 : 1.0,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: 540,
+                                  maxHeight: (constraints.maxHeight -
+                                          (isPortrait ? 180 : 112))
+                                      .clamp(120.0, double.infinity),
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? const Duration(milliseconds: 110)
+                                      : AppMotion.popover,
+                                  reverseDuration:
+                                      const Duration(milliseconds: 140),
+                                  switchInCurve: AppMotion.easeOut,
+                                  switchOutCurve: AppMotion.easeOut,
+                                  layoutBuilder: (currentChild, previousChildren) {
+                                    return Stack(
+                                      alignment: Alignment.bottomCenter,
+                                      children: [
+                                        ...previousChildren,
+                                        if (currentChild != null) currentChild,
+                                      ],
+                                    );
+                                  },
+                                  transitionBuilder: (child, anim) {
+                                    if (reduceMotion) {
+                                      return FadeTransition(
+                                        opacity: anim,
+                                        child: child,
+                                      );
+                                    }
+                                    final isLights =
+                                        child.key == const ValueKey('popover-lights');
+                                    final origin = isLights
+                                        ? Alignment.bottomLeft
+                                        : Alignment.bottomRight;
+                                    return FadeTransition(
+                                      opacity: anim,
+                                      child: SlideTransition(
+                                        position: Tween<Offset>(
+                                          begin: const Offset(0, 0.04),
+                                          end: Offset.zero,
+                                        ).animate(anim),
+                                        child: ScaleTransition(
+                                          alignment: origin,
+                                          scale: Tween<double>(
+                                            begin: 0.94,
+                                            end: 1.0,
+                                          ).animate(anim),
+                                          child: child,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: _lightsOpen
+                                      ? LightsPopoverPanel(
+                                          key: const ValueKey('popover-lights'),
+                                          ledFront: widget.ledFront,
+                                          ledRear: widget.ledRear,
+                                          ledStrobe: widget.ledStrobe,
+                                          strobePattern: widget.strobePattern,
+                                          onSendLed: widget.onSendLed,
+                                          onClose: () => _setLightsOpen(false),
+                                        )
+                                      : _pidOpen
+                                          ? PidPopoverPanel(
+                                              key: const ValueKey('popover-pid'),
+                                              initialPid: widget.pid,
+                                              onApply: widget.onApplyPid,
+                                              onClose: () => _setPidOpen(false),
+                                            )
+                                          : const SizedBox.shrink(
+                                              key: ValueKey('popover-closed'),
+                                            ),
+                                ),
                               ),
-                              child: _lightsOpen
-                                  ? LightsPopoverPanel(
-                                      ledFront: widget.ledFront,
-                                      ledRear: widget.ledRear,
-                                      ledStrobe: widget.ledStrobe,
-                                      strobePattern: widget.strobePattern,
-                                      onSendLed: widget.onSendLed,
-                                      onClose: () => _setLightsOpen(false),
-                                    )
-                                  : PidPopoverPanel(
-                                      initialPid: widget.pid,
-                                      onApply: widget.onApplyPid,
-                                      onClose: () => _setPidOpen(false),
-                                    ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            );
-          },
+                ],
+              );
+
+              return AnimatedSwitcher(
+                duration: reduceMotion
+                    ? const Duration(milliseconds: 120)
+                    : AppMotion.tabSlide,
+                switchInCurve: AppMotion.easeOut,
+                switchOutCurve: AppMotion.easeOut,
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
+                transitionBuilder: (child, anim) {
+                  if (reduceMotion) {
+                    return FadeTransition(opacity: anim, child: child);
+                  }
+                  return FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.97, end: 1.0).animate(anim),
+                      child: child,
+                    ),
+                  );
+                },
+                child: showPortraitGuard
+                    ? _PortraitGuardView(
+                        key: const ValueKey('portrait-guard'),
+                        onSelectAuto: () => widget.onSelectMode(RobotMode.auto),
+                        onEmergencyStop: widget.onEmergencyStop,
+                      )
+                    : cockpitBody,
+              );
+            },
+          ),
         ),
       ),
     );
@@ -414,7 +549,9 @@ class _CockpitScreenState extends State<CockpitScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
+              AnimatedContainer(
+                duration: AppMotion.fast,
+                curve: AppMotion.easeOut,
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
@@ -454,28 +591,39 @@ class _CockpitScreenState extends State<CockpitScreen> {
       ],
     );
 
-    final modeSwitch = RecessedWell(
-      padding: const EdgeInsets.all(3),
+    final segmentedMode = TactileSegmentedControl<RobotMode>(
+      selectedValue: widget.mode == RobotMode.stop ? null : widget.mode,
+      onSelected: (mode) {
+        _closePopovers();
+        widget.onSelectMode(mode);
+      },
       borderRadius: 8,
-      child: Row(
-        mainAxisSize: isPortrait ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          _buildHudModeButton(
-            mode: RobotMode.manual,
-            icon: AppIconName.manual,
-            label: 'Manual',
-            expand: isPortrait,
-          ),
-          const SizedBox(width: 4),
-          _buildHudModeButton(
-            mode: RobotMode.auto,
-            icon: AppIconName.auto,
-            label: 'Otomatis',
-            expand: isPortrait,
-          ),
-        ],
+      itemBorderRadius: 5,
+      iconSize: 14,
+      labelSize: 12.5,
+      itemPadding: EdgeInsets.symmetric(
+        horizontal: isPortrait ? 10 : 10,
+        vertical: isPortrait ? 9 : 5,
       ),
+      options: const [
+        TactileSegmentOption(
+          value: RobotMode.manual,
+          label: 'Manual',
+          icon: AppIconName.manual,
+          activeVariant: KeycapVariant.active,
+        ),
+        TactileSegmentOption(
+          value: RobotMode.auto,
+          label: 'Otomatis',
+          icon: AppIconName.auto,
+          activeVariant: KeycapVariant.active,
+        ),
+      ],
     );
+
+    final modeSwitch = isPortrait
+        ? segmentedMode
+        : SizedBox(width: 212, child: segmentedMode);
 
     final rightGroup = Row(
       mainAxisSize: MainAxisSize.min,
@@ -563,38 +711,6 @@ class _CockpitScreenState extends State<CockpitScreen> {
         ],
       ),
     );
-  }
-
-  Widget _buildHudModeButton({
-    required RobotMode mode,
-    required AppIconName icon,
-    required String label,
-    required bool expand,
-  }) {
-    final active = widget.mode == mode;
-    final fg = active ? AppColors.surfaceElevated : AppColors.inkPrimary;
-    final btn = TactileKeycap(
-      variant: active ? KeycapVariant.active : KeycapVariant.normal,
-      padding: EdgeInsets.symmetric(
-        horizontal: expand ? 10 : 12,
-        vertical: expand ? 8 : 5,
-      ),
-      borderRadius: 5,
-      onPressed: () {
-        _closePopovers();
-        widget.onSelectMode(mode);
-      },
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AppIcon(icon, size: 14, color: fg),
-          const SizedBox(width: 6),
-          Text(label, style: AppTextStyles.btnLabel(size: 12.5, color: fg)),
-        ],
-      ),
-    );
-    return expand ? Expanded(child: btn) : btn;
   }
 
   Widget _buildCenterColumn({
@@ -793,24 +909,42 @@ class _CockpitScreenState extends State<CockpitScreen> {
                     'Batas Kecepatan',
                     style: AppTextStyles.microLabel(size: isPortrait ? 12 : 11),
                   ),
-                  if (widget.mode == RobotMode.auto) ...[
-                    const SizedBox(width: 8),
-                    RecessedWell(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      borderRadius: 4,
-                      child: const Text(
-                        'Adaptif',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accentActive,
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.easeOut,
+                    switchOutCurve: AppMotion.easeOut,
+                    transitionBuilder: (child, anim) {
+                      return FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.92, end: 1.0)
+                              .animate(anim),
+                          child: child,
                         ),
-                      ),
-                    ),
-                  ],
+                      );
+                    },
+                    child: widget.mode == RobotMode.auto
+                        ? Padding(
+                            key: const ValueKey('badge-adaptif'),
+                            padding: const EdgeInsets.only(left: 8),
+                            child: RecessedWell(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              borderRadius: 4,
+                              child: const Text(
+                                'Adaptif',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.accentActive,
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('badge-none')),
+                  ),
                 ],
               ),
               Text(
