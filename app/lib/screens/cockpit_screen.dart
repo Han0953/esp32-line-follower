@@ -224,6 +224,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasPopover = _lightsOpen || _pidOpen;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Focus(
       focusNode: _keyboardFocus,
@@ -237,6 +238,10 @@ class _CockpitScreenState extends State<CockpitScreen> {
               final showPortraitGuard = isManual && isPortrait;
               final pad = isPortrait ? 12.0 : 8.0;
               final gap = isPortrait ? 12.0 : 8.0;
+              final basePopoverBottom = isPortrait ? 66.0 : 56.0;
+              final popoverBottom = _pidOpen && keyboardInset > 0
+                  ? math.max(basePopoverBottom, keyboardInset + 8.0)
+                  : basePopoverBottom;
 
               final cockpitBody = Stack(
                 key: const ValueKey('cockpit-active'),
@@ -254,9 +259,11 @@ class _CockpitScreenState extends State<CockpitScreen> {
                             duration: reduceMotion
                                 ? const Duration(milliseconds: 120)
                                 : AppMotion.tabSlide,
-                            reverseDuration: const Duration(milliseconds: 170),
-                            switchInCurve: AppMotion.easeOut,
-                            switchOutCurve: AppMotion.easeOut,
+                            reverseDuration: reduceMotion
+                                ? const Duration(milliseconds: 120)
+                                : AppMotion.tabSlide,
+                            switchInCurve: Curves.linear,
+                            switchOutCurve: Curves.linear,
                             layoutBuilder: (currentChild, previousChildren) {
                               return Stack(
                                 fit: StackFit.expand,
@@ -267,16 +274,11 @@ class _CockpitScreenState extends State<CockpitScreen> {
                               );
                             },
                             transitionBuilder: (child, anim) {
-                              if (reduceMotion) {
-                                return FadeTransition(opacity: anim, child: child);
-                              }
-                              return FadeTransition(
-                                opacity: anim,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(begin: 0.97, end: 1.0)
-                                      .animate(anim),
-                                  child: child,
-                                ),
+                              return buildSequentialFadeThrough(
+                                child: child,
+                                animation: anim,
+                                reduceMotion: reduceMotion,
+                                enterScale: 0.975,
                               );
                             },
                             child: isManual
@@ -343,6 +345,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
                       ],
                     ),
                   ),
+                  // Transparent outside-tap dismiss target without full-screen scrim shadow.
                   Positioned(
                     top: 0,
                     left: 0,
@@ -353,13 +356,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
                         onTap: _closePopovers,
-                        child: AnimatedContainer(
-                          duration: AppMotion.fast,
-                          curve: AppMotion.easeOut,
-                          color: hasPopover
-                              ? const Color(0x1416171A)
-                              : Colors.transparent,
-                        ),
+                        child: const SizedBox.expand(),
                       ),
                     ),
                   ),
@@ -371,26 +368,26 @@ class _CockpitScreenState extends State<CockpitScreen> {
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: Padding(
-                            padding: EdgeInsets.only(
-                              bottom: isPortrait ? 66 : 56,
-                            ),
+                            padding: EdgeInsets.only(bottom: popoverBottom),
                             child: FractionallySizedBox(
                               widthFactor: isManual ? 0.48 : 1.0,
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                   maxWidth: 540,
                                   maxHeight: (constraints.maxHeight -
-                                          (isPortrait ? 180 : 112))
+                                          popoverBottom -
+                                          (isPortrait ? 80 : 54))
                                       .clamp(120.0, double.infinity),
                                 ),
                                 child: AnimatedSwitcher(
                                   duration: reduceMotion
                                       ? const Duration(milliseconds: 110)
                                       : AppMotion.popover,
-                                  reverseDuration:
-                                      const Duration(milliseconds: 140),
-                                  switchInCurve: AppMotion.easeOut,
-                                  switchOutCurve: AppMotion.easeOut,
+                                  reverseDuration: reduceMotion
+                                      ? const Duration(milliseconds: 110)
+                                      : AppMotion.popover,
+                                  switchInCurve: Curves.linear,
+                                  switchOutCurve: Curves.linear,
                                   layoutBuilder: (currentChild, previousChildren) {
                                     return Stack(
                                       alignment: Alignment.bottomCenter,
@@ -401,33 +398,19 @@ class _CockpitScreenState extends State<CockpitScreen> {
                                     );
                                   },
                                   transitionBuilder: (child, anim) {
-                                    if (reduceMotion) {
-                                      return FadeTransition(
-                                        opacity: anim,
-                                        child: child,
-                                      );
-                                    }
-                                    final isLights =
-                                        child.key == const ValueKey('popover-lights');
+                                    final isLights = child.key ==
+                                        const ValueKey('popover-lights');
                                     final origin = isLights
                                         ? Alignment.bottomLeft
                                         : Alignment.bottomRight;
-                                    return FadeTransition(
-                                      opacity: anim,
-                                      child: SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(0, 0.04),
-                                          end: Offset.zero,
-                                        ).animate(anim),
-                                        child: ScaleTransition(
-                                          alignment: origin,
-                                          scale: Tween<double>(
-                                            begin: 0.94,
-                                            end: 1.0,
-                                          ).animate(anim),
-                                          child: child,
-                                        ),
-                                      ),
+                                    return buildSequentialFadeThrough(
+                                      child: child,
+                                      animation: anim,
+                                      reduceMotion: reduceMotion,
+                                      enterSlideOffset: const Offset(0, 0.04),
+                                      exitSlideOffset: const Offset(0, 0.03),
+                                      enterScale: 0.94,
+                                      scaleAlignment: origin,
                                     );
                                   },
                                   child: _lightsOpen
@@ -465,8 +448,11 @@ class _CockpitScreenState extends State<CockpitScreen> {
                 duration: reduceMotion
                     ? const Duration(milliseconds: 120)
                     : AppMotion.tabSlide,
-                switchInCurve: AppMotion.easeOut,
-                switchOutCurve: AppMotion.easeOut,
+                reverseDuration: reduceMotion
+                    ? const Duration(milliseconds: 120)
+                    : AppMotion.tabSlide,
+                switchInCurve: Curves.linear,
+                switchOutCurve: Curves.linear,
                 layoutBuilder: (currentChild, previousChildren) {
                   return Stack(
                     fit: StackFit.expand,
@@ -477,15 +463,11 @@ class _CockpitScreenState extends State<CockpitScreen> {
                   );
                 },
                 transitionBuilder: (child, anim) {
-                  if (reduceMotion) {
-                    return FadeTransition(opacity: anim, child: child);
-                  }
-                  return FadeTransition(
-                    opacity: anim,
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.97, end: 1.0).animate(anim),
-                      child: child,
-                    ),
+                  return buildSequentialFadeThrough(
+                    child: child,
+                    animation: anim,
+                    reduceMotion: reduceMotion,
+                    enterScale: 0.975,
                   );
                 },
                 child: showPortraitGuard
