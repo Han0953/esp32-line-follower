@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lf_controller/main.dart';
 import 'package:lf_controller/models/robot_models.dart';
+import 'package:lf_controller/widgets/intro_splash.dart';
 
 void main() {
   group('ClientMessage JSON encoding', () {
@@ -231,7 +232,7 @@ void main() {
     expect(find.text('Pengaturan PID'), findsOneWidget);
   });
 
-  testWidgets('IntroSplash plays once on boot, reveals Home with stagger, and never replays on back', (
+  testWidgets('IntroSplash morphs logo into Home badge once and first Buka Kontrol never replays Home stagger', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -239,15 +240,29 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('LF CONTROLLER'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1150));
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
     expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
     expect(find.text('LF CONTROLLER'), findsNothing);
+    expect(find.byType(RobotEmblem), findsOneWidget);
 
+    final homeTitleYBeforeExit =
+        tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
+
+    // First-ever transition Home -> Cockpit must NOT remount/replay Home stagger.
     await tester.tap(find.text('Buka Kontrol'));
+    await tester.pump(const Duration(milliseconds: 30));
+    final homeTitleYDuringExit =
+        tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
+    expect((homeTitleYDuringExit - homeTitleYBeforeExit).abs(), lessThan(2.0));
+
     await tester.pumpAndSettle();
+    expect(find.text('Sensor Garis (S1 - S5)'), findsOneWidget);
+
     await tester.tap(
       find
           .byWidgetPredicate((w) => w.runtimeType.toString() == 'TactileKeycap')
@@ -256,5 +271,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dashboard Kontrol Robot'), findsOneWidget);
     expect(find.text('LF CONTROLLER'), findsNothing);
+    expect(find.byType(RobotEmblem), findsOneWidget);
   });
 }
