@@ -331,18 +331,54 @@ class _RobotShellState extends State<RobotShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       backgroundColor: AppColors.bgChassis,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
+        duration: reduceMotion
+            ? const Duration(milliseconds: 140)
+            : AppMotion.screen,
+        reverseDuration: const Duration(milliseconds: 210),
+        switchInCurve: AppMotion.easeOut,
+        switchOutCurve: AppMotion.easeOut,
+        // Tight StackFit.expand prevents Preflight's scroll container from centering during switch.
+        layoutBuilder: (currentChild, previousChildren) {
+          return Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.topCenter,
+            children: [
+              ...previousChildren,
+              ?currentChild,
+            ],
+          );
+        },
         transitionBuilder: (child, anim) {
+          if (reduceMotion) {
+            return FadeTransition(opacity: anim, child: child);
+          }
+
+          final isCockpitChild = child.key == const ValueKey('cockpit');
+          final isIncoming =
+              (_inCockpit && isCockpitChild) || (!_inCockpit && !isCockpitChild);
+          final slideBegin = isIncoming
+              ? Offset(_inCockpit ? 0.06 : -0.06, 0)
+              : Offset(_inCockpit ? -0.04 : 0.04, 0);
+
           return FadeTransition(
             opacity: anim,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.98, end: 1.0).animate(anim),
-              child: child,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: slideBegin,
+                end: Offset.zero,
+              ).animate(anim),
+              child: ScaleTransition(
+                scale: Tween<double>(
+                  begin: isIncoming ? 0.98 : 0.99,
+                  end: 1.0,
+                ).animate(anim),
+                child: child,
+              ),
             ),
           );
         },

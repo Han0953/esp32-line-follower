@@ -149,4 +149,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Putar HP ke Landscape'), findsOneWidget);
   });
+
+  testWidgets('Portrait 390x844: returning from Cockpit to Preflight stays top-anchored without vertical jump', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    final initialTop = tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
+
+    await tester.tap(find.text('Buka Kontrol'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byWidgetPredicate((w) => w.runtimeType.toString() == 'TactileKeycap').first);
+    await tester.pump(const Duration(milliseconds: 60));
+    final midTransitionTop =
+        tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
+
+    await tester.pumpAndSettle();
+    final settledTop = tester.getTopLeft(find.text('Dashboard Kontrol Robot')).dy;
+
+    // Must not start centered (~+120px lower) and jump upward when transition finishes.
+    expect((midTransitionTop - initialTop).abs(), lessThan(16.0));
+    expect((settledTop - initialTop).abs(), lessThan(1.0));
+  });
 }
