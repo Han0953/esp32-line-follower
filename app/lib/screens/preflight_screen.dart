@@ -34,9 +34,8 @@ class PreflightScreen extends StatelessWidget {
   final VoidCallback onLaunchCockpit;
 
   void _openHostDialog(BuildContext context) {
-    showDialog<void>(
+    showTactileDialog<void>(
       context: context,
-      barrierColor: AppColors.modalBackdrop,
       builder: (_) => _HostEditDialog(
         currentHost: host,
         onSave: onChangeHost,
@@ -45,54 +44,59 @@ class PreflightScreen extends StatelessWidget {
   }
 
   void _openGuideDialog(BuildContext context) {
-    showDialog<void>(
+    showTactileDialog<void>(
       context: context,
-      barrierColor: AppColors.modalBackdrop,
       builder: (_) => const QuickGuideDialog(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isLandscape =
-              constraints.maxWidth > constraints.maxHeight &&
-              constraints.maxWidth >= 560;
+    // Expand to full viewport and anchor top so screen transitions never jump from center to top.
+    return SizedBox.expand(
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape =
+                constraints.maxWidth > constraints.maxHeight &&
+                constraints.maxWidth >= 560;
 
-          if (isLandscape) {
-            return Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 115,
-                    child: _buildIdentityPanel(context, compact: true),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    flex: 85,
-                    child: _buildLaunchPanel(context, compact: true),
-                  ),
-                ],
+            if (isLandscape) {
+              return Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 115,
+                      child: _buildIdentityPanel(context, compact: true),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      flex: 85,
+                      child: _buildLaunchPanel(context, compact: true),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return Align(
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildIdentityPanel(context, compact: false),
+                    const SizedBox(height: 14),
+                    _buildLaunchPanel(context, compact: false),
+                  ],
+                ),
               ),
             );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildIdentityPanel(context, compact: false),
-                const SizedBox(height: 14),
-                _buildLaunchPanel(context, compact: false),
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -317,42 +321,35 @@ class PreflightScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        RecessedWell(
-          padding: const EdgeInsets.all(6),
+        TactileSegmentedControl<RobotMode>(
+          selectedValue: selectedTargetMode,
+          onSelected: onSelectTargetMode,
+          verticalItem: true,
           borderRadius: 10,
-          child: Row(
-            children: [
-              Expanded(
-                child: _PreflightModeBtn(
-                  icon: AppIconName.stop,
-                  label: 'STOP',
-                  selected: selectedTargetMode == RobotMode.stop,
-                  selectedVariant: KeycapVariant.stopMode,
-                  onTap: () => onSelectTargetMode(RobotMode.stop),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PreflightModeBtn(
-                  icon: AppIconName.manual,
-                  label: 'Manual',
-                  selected: selectedTargetMode == RobotMode.manual,
-                  selectedVariant: KeycapVariant.active,
-                  onTap: () => onSelectTargetMode(RobotMode.manual),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PreflightModeBtn(
-                  icon: AppIconName.auto,
-                  label: 'Otomatis',
-                  selected: selectedTargetMode == RobotMode.auto,
-                  selectedVariant: KeycapVariant.active,
-                  onTap: () => onSelectTargetMode(RobotMode.auto),
-                ),
-              ),
-            ],
-          ),
+          itemBorderRadius: 7,
+          iconSize: 18,
+          labelSize: 12.5,
+          itemPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          options: const [
+            TactileSegmentOption(
+              value: RobotMode.stop,
+              label: 'STOP',
+              icon: AppIconName.stop,
+              activeVariant: KeycapVariant.stopMode,
+            ),
+            TactileSegmentOption(
+              value: RobotMode.manual,
+              label: 'Manual',
+              icon: AppIconName.manual,
+              activeVariant: KeycapVariant.active,
+            ),
+            TactileSegmentOption(
+              value: RobotMode.auto,
+              label: 'Otomatis',
+              icon: AppIconName.auto,
+              activeVariant: KeycapVariant.active,
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         RecessedWell(
@@ -363,12 +360,33 @@ class PreflightScreen extends StatelessWidget {
               Text('Mode Dipilih', style: AppTextStyles.microLabel()),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  selectedTargetMode.summaryLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: AppTextStyles.monoValue(size: 11.5),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.easeOut,
+                    switchOutCurve: AppMotion.easeOut,
+                    transitionBuilder: (child, anim) {
+                      return FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.2),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Text(
+                      selectedTargetMode.summaryLabel,
+                      key: ValueKey(selectedTargetMode),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AppTextStyles.monoValue(size: 11.5),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -455,7 +473,9 @@ class _StatusRow extends StatelessWidget {
       borderRadius: 6,
       child: Row(
         children: [
-          Container(
+          AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.easeOut,
             width: 9,
             height: 9,
             decoration: BoxDecoration(
@@ -487,45 +507,6 @@ class _StatusRow extends StatelessWidget {
               textAlign: TextAlign.end,
               style: AppTextStyles.monoValue(size: 11.5, color: valueColor),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PreflightModeBtn extends StatelessWidget {
-  const _PreflightModeBtn({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.selectedVariant,
-    required this.onTap,
-  });
-
-  final AppIconName icon;
-  final String label;
-  final bool selected;
-  final KeycapVariant selectedVariant;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? AppColors.surfaceElevated : AppColors.inkPrimary;
-    return TactileKeycap(
-      variant: selected ? selectedVariant : KeycapVariant.normal,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      onPressed: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(icon, size: 18, color: fg),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.btnLabel(size: 12.5, color: fg),
           ),
         ],
       ),
