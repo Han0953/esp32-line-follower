@@ -804,7 +804,7 @@ Future<T?> showTactileDialog<T>({
     barrierLabel: 'Tutup',
     barrierColor: AppColors.modalBackdrop,
     transitionDuration: const Duration(milliseconds: 210),
-    pageBuilder: (ctx, _, __) => builder(ctx),
+    pageBuilder: (ctx, _, _) => builder(ctx),
     transitionBuilder: (ctx, animation, _, child) {
       final reduceMotion = MediaQuery.disableAnimationsOf(ctx);
       final curved = CurvedAnimation(

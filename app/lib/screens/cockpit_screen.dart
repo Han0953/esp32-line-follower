@@ -262,7 +262,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
                                 fit: StackFit.expand,
                                 children: [
                                   ...previousChildren,
-                                  if (currentChild != null) currentChild,
+                                  ?currentChild,
                                 ],
                               );
                             },
@@ -396,7 +396,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
                                       alignment: Alignment.bottomCenter,
                                       children: [
                                         ...previousChildren,
-                                        if (currentChild != null) currentChild,
+                                        ?currentChild,
                                       ],
                                     );
                                   },
@@ -472,7 +472,7 @@ class _CockpitScreenState extends State<CockpitScreen> {
                     fit: StackFit.expand,
                     children: [
                       ...previousChildren,
-                      if (currentChild != null) currentChild,
+                      ?currentChild,
                     ],
                   );
                 },
@@ -1231,6 +1231,7 @@ class _TelemetryMetric extends StatelessWidget {
 
 class _PortraitGuardView extends StatefulWidget {
   const _PortraitGuardView({
+    super.key,
     required this.onSelectAuto,
     required this.onEmergencyStop,
   });
