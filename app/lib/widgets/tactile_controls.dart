@@ -803,14 +803,14 @@ Future<T?> showTactileDialog<T>({
     barrierDismissible: true,
     barrierLabel: 'Tutup',
     barrierColor: AppColors.modalBackdrop,
-    transitionDuration: const Duration(milliseconds: 210),
+    transitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (ctx, _, _) => builder(ctx),
     transitionBuilder: (ctx, animation, _, child) {
       final reduceMotion = MediaQuery.disableAnimationsOf(ctx);
+      final isReversing = animation.status == AnimationStatus.reverse;
       final curved = CurvedAnimation(
         parent: animation,
-        curve: AppMotion.easeOut,
-        reverseCurve: AppMotion.easeOut,
+        curve: isReversing ? Curves.easeIn : AppMotion.easeOut,
       );
       if (reduceMotion) {
         return FadeTransition(opacity: curved, child: child);
@@ -823,5 +823,61 @@ Future<T?> showTactileDialog<T>({
         ),
       );
     },
+  );
+}
+
+Widget buildSequentialFadeThrough({
+  required Widget child,
+  required Animation<double> animation,
+  required bool reduceMotion,
+  Offset enterSlideOffset = Offset.zero,
+  Offset exitSlideOffset = Offset.zero,
+  double enterScale = 0.97,
+  Alignment scaleAlignment = Alignment.center,
+}) {
+  // Split timeline: outgoing exits fully during 0..35%, incoming enters during 35..100%.
+  final isExiting = animation.status == AnimationStatus.reverse ||
+      animation.status == AnimationStatus.dismissed;
+
+  if (isExiting) {
+    final exitAnim = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.65, 1.0, curve: Curves.easeOut),
+    );
+    if (reduceMotion) {
+      return FadeTransition(opacity: exitAnim, child: child);
+    }
+    return FadeTransition(
+      opacity: exitAnim,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: exitSlideOffset,
+          end: Offset.zero,
+        ).animate(exitAnim),
+        child: child,
+      ),
+    );
+  }
+
+  final enterAnim = CurvedAnimation(
+    parent: animation,
+    curve: const Interval(0.35, 1.0, curve: AppMotion.easeOut),
+  );
+  if (reduceMotion) {
+    return FadeTransition(opacity: enterAnim, child: child);
+  }
+  return FadeTransition(
+    opacity: enterAnim,
+    child: SlideTransition(
+      position: Tween<Offset>(
+        begin: enterSlideOffset,
+        end: Offset.zero,
+      ).animate(enterAnim),
+      child: ScaleTransition(
+        alignment: scaleAlignment,
+        scale: Tween<double>(begin: enterScale, end: 1.0).animate(enterAnim),
+        child: child,
+      ),
+    ),
   );
 }
