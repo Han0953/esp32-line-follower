@@ -35,6 +35,18 @@ class AppColors {
   static const Color accentAmber = Color(0xFFD97706);
 }
 
+class AppMotion {
+  // Strong custom curves matching Emil Kowalski / Apple fluid motion standards (never ease-in).
+  static const Curve easeOut = Cubic(0.23, 1.0, 0.32, 1.0);
+  static const Curve easeInOut = Cubic(0.77, 0.0, 0.175, 1.0);
+
+  static const Duration press = Duration(milliseconds: 90);
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration popover = Duration(milliseconds: 190);
+  static const Duration tabSlide = Duration(milliseconds: 220);
+  static const Duration screen = Duration(milliseconds: 260);
+}
+
 class AppTextStyles {
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
 
