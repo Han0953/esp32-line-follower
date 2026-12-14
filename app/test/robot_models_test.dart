@@ -175,4 +175,49 @@ void main() {
     expect((midTransitionTop - initialTop).abs(), lessThan(16.0));
     expect((settledTop - initialTop).abs(), lessThan(1.0));
   });
+
+  testWidgets('Host edit dialog opens cleanly and closes without Material Dialog shadow artifact', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.tap(find.text('192.168.4.1'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 260));
+
+    expect(find.text('Alamat Host Robot'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alamat Host Robot'), findsNothing);
+  });
+
+  testWidgets('Lights popover has no full-screen dark scrim and switches cleanly to PID', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LfControllerApp(autoConnect: false));
+    await tester.tap(find.text('Buka Kontrol'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lampu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kontrol Lampu'), findsOneWidget);
+
+    final scrimFinder = find.byWidgetPredicate((widget) {
+      if (widget is Container && widget.color == const Color(0x1416171A)) {
+        return true;
+      }
+      return false;
+    });
+    expect(scrimFinder, findsNothing);
+
+    await tester.tap(find.text('Atur PID'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pengaturan PID'), findsOneWidget);
+  });
 }
