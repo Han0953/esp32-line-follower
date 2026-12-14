@@ -4,10 +4,11 @@ import '../models/robot_models.dart';
 import '../services/robot_socket.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_icons.dart';
+import '../widgets/intro_splash.dart';
 import '../widgets/popovers.dart';
 import '../widgets/tactile_controls.dart';
 
-class PreflightScreen extends StatefulWidget {
+class PreflightScreen extends StatelessWidget {
   const PreflightScreen({
     super.key,
     required this.host,
@@ -20,8 +21,9 @@ class PreflightScreen extends StatefulWidget {
     required this.onChangeHost,
     required this.onToggleFullscreen,
     required this.onLaunchCockpit,
-    this.animateEntrance = false,
-    this.onEntranceCompleted,
+    this.entranceAnimation = const AlwaysStoppedAnimation<double>(1.0),
+    this.logoSlotKey,
+    this.hideDockedLogo = false,
   });
 
   final String host;
@@ -34,60 +36,34 @@ class PreflightScreen extends StatefulWidget {
   final ValueChanged<String> onChangeHost;
   final VoidCallback onToggleFullscreen;
   final VoidCallback onLaunchCockpit;
-  final bool animateEntrance;
-  final VoidCallback? onEntranceCompleted;
+  final Animation<double> entranceAnimation;
+  final GlobalKey? logoSlotKey;
+  final bool hideDockedLogo;
 
-  @override
-  State<PreflightScreen> createState() => _PreflightScreenState();
-}
-
-class _PreflightScreenState extends State<PreflightScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _entranceCtrl;
-  bool _playedEntrance = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _entranceCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    );
-    if (widget.animateEntrance) {
-      _playedEntrance = true;
-      _entranceCtrl.addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          widget.onEntranceCompleted?.call();
-        }
-      });
-      _entranceCtrl.forward();
-    } else {
-      _entranceCtrl.value = 1.0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _entranceCtrl.dispose();
-    super.dispose();
-  }
-
-  Widget _stagger({required int step, required Widget child}) {
-    if (!_playedEntrance) return child;
+  Widget _stagger(
+    BuildContext context, {
+    required int step,
+    required Widget child,
+    bool slide = true,
+  }) {
+    if (entranceAnimation.value >= 1.0) return child;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (reduceMotion) return child;
 
-    const starts = [0.0, 0.12, 0.24, 0.36];
-    const ends = [0.56, 0.68, 0.84, 1.0];
+    const starts = [0.0, 0.14, 0.28, 0.42];
+    const ends = [0.56, 0.70, 0.86, 1.0];
     final start = starts[step.clamp(0, 3)];
     final end = ends[step.clamp(0, 3)];
 
     return AnimatedBuilder(
-      animation: _entranceCtrl,
+      animation: entranceAnimation,
       child: child,
       builder: (_, builtChild) {
-        final raw = ((_entranceCtrl.value - start) / (end - start)).clamp(0.0, 1.0);
+        final raw =
+            ((entranceAnimation.value - start) / (end - start)).clamp(0.0, 1.0);
         final p = AppMotion.easeOut.transform(raw);
+        if (!slide || reduceMotion) {
+          return Opacity(opacity: p, child: builtChild);
+        }
         return Opacity(
           opacity: p,
           child: Transform.translate(
@@ -106,8 +82,8 @@ class _PreflightScreenState extends State<PreflightScreen>
     showTactileDialog<void>(
       context: context,
       builder: (_) => _HostEditDialog(
-        currentHost: widget.host,
-        onSave: widget.onChangeHost,
+        currentHost: host,
+        onSave: onChangeHost,
       ),
     );
   }
@@ -171,129 +147,156 @@ class _PreflightScreenState extends State<PreflightScreen>
   }
 
   Widget _buildIdentityPanel(BuildContext context, {required bool compact}) {
-    final (wsLabel, wsColor) = switch (widget.connectionState) {
+    final (wsLabel, wsColor) = switch (connectionState) {
       RobotConnectionState.connected => ('Terhubung', AppColors.accentOnline),
       RobotConnectionState.connecting => ('Menghubungkan...', AppColors.accentAmber),
       RobotConnectionState.disconnected => ('Terputus', AppColors.accentDanger),
     };
 
-    final hasBattery = widget.batteryV != null &&
-        widget.batteryV!.isFinite &&
-        widget.batteryV! > 0;
-    final lowBattery = hasBattery && widget.batteryV! < 6.6;
+    final hasBattery =
+        batteryV != null && batteryV!.isFinite && batteryV! > 0;
+    final lowBattery = hasBattery && batteryV! < 6.6;
     final batteryText =
-        hasBattery ? '${widget.batteryV!.toStringAsFixed(2)} V' : '--.- V';
+        hasBattery ? '${batteryV!.toStringAsFixed(2)} V' : '--.- V';
     final batteryDotColor = !hasBattery
         ? AppColors.inkSecondary
         : (lowBattery ? AppColors.accentDanger : AppColors.accentOnline);
     final batteryTextColor =
         lowBattery ? AppColors.accentDanger : AppColors.inkPrimary;
 
+    // Keep badge row at stationary Y (fade-only) so the flying intro logo lands with sub-pixel accuracy.
+    final topMetaRow = _stagger(
+      context,
+      step: 0,
+      slide: false,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          RecessedWell(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            borderRadius: 6,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Opacity(
+                  key: logoSlotKey,
+                  opacity: hideDockedLogo ? 0.0 : 1.0,
+                  child: const RobotEmblem(size: 18),
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'ESP32 Line Follower',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TactileKeycap(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            onPressed: () => _openHostDialog(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  host,
+                  style: AppTextStyles.monoValue(
+                    size: 11,
+                    color: AppColors.inkSecondary,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                const AppIcon(
+                  AppIconName.edit,
+                  size: 12,
+                  color: AppColors.inkSecondary,
+                ),
+              ],
+            ),
+          ),
+          TactileKeycap(
+            variant:
+                isFullscreen ? KeycapVariant.active : KeycapVariant.normal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            onPressed: onToggleFullscreen,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(
+                  isFullscreen ? AppIconName.minimize : AppIconName.maximize,
+                  size: 13,
+                  color: isFullscreen
+                      ? AppColors.surfaceElevated
+                      : AppColors.inkPrimary,
+                ),
+                const SizedBox(width: 4),
+                const Text(
+                  'Layar Penuh',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final headingBlock = _stagger(
+      context,
+      step: 0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: compact ? 8 : 12),
+          Text(
+            'Dashboard Kontrol Robot',
+            style: AppTextStyles.startTitle(compact: compact),
+          ),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontSize: compact ? 11.5 : 13,
+                height: 1.45,
+                color: AppColors.inkSecondary,
+              ),
+              children: const [
+                TextSpan(
+                  text:
+                      'Panel untuk menggerakkan robot secara manual lewat layar HP atau menjalankan mode ikuti garis otomatis. Pastikan perangkat sudah terhubung ke Wi-Fi ',
+                ),
+                TextSpan(
+                  text: 'ESP32-Robot-LF',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                TextSpan(text: '.'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     final topSection = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            RecessedWell(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              borderRadius: 6,
-              child: const Text(
-                'ESP32 Line Follower',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkPrimary,
-                ),
-              ),
-            ),
-            TactileKeycap(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              onPressed: () => _openHostDialog(context),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.host,
-                    style: AppTextStyles.monoValue(
-                      size: 11,
-                      color: AppColors.inkSecondary,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  const AppIcon(
-                    AppIconName.edit,
-                    size: 12,
-                    color: AppColors.inkSecondary,
-                  ),
-                ],
-              ),
-            ),
-            TactileKeycap(
-              variant: widget.isFullscreen
-                  ? KeycapVariant.active
-                  : KeycapVariant.normal,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              onPressed: widget.onToggleFullscreen,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(
-                    widget.isFullscreen
-                        ? AppIconName.minimize
-                        : AppIconName.maximize,
-                    size: 13,
-                    color: widget.isFullscreen
-                        ? AppColors.surfaceElevated
-                        : AppColors.inkPrimary,
-                  ),
-                  const SizedBox(width: 4),
-                  const Text(
-                    'Layar Penuh',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: compact ? 8 : 12),
-        Text(
-          'Dashboard Kontrol Robot',
-          style: AppTextStyles.startTitle(compact: compact),
-        ),
-        const SizedBox(height: 4),
-        Text.rich(
-          TextSpan(
-            style: TextStyle(
-              fontSize: compact ? 11.5 : 13,
-              height: 1.45,
-              color: AppColors.inkSecondary,
-            ),
-            children: const [
-              TextSpan(
-                text:
-                    'Panel untuk menggerakkan robot secara manual lewat layar HP atau menjalankan mode ikuti garis otomatis. Pastikan perangkat sudah terhubung ke Wi-Fi ',
-              ),
-              TextSpan(
-                text: 'ESP32-Robot-LF',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkPrimary,
-                ),
-              ),
-              TextSpan(text: '.'),
-            ],
-          ),
-        ),
+        topMetaRow,
+        headingBlock,
       ],
     );
 
@@ -318,7 +321,7 @@ class _PreflightScreenState extends State<PreflightScreen>
             dotColor: AppColors.accentOnline,
             icon: AppIconName.shield,
             label: 'Status Awal',
-            value: widget.currentRobotMode.bootLabel,
+            value: currentRobotMode.bootLabel,
             valueColor: AppColors.inkPrimary,
           ),
           const SizedBox(height: 6),
@@ -333,8 +336,7 @@ class _PreflightScreenState extends State<PreflightScreen>
       ),
     );
 
-    final animatedTop = _stagger(step: 0, child: topSection);
-    final animatedStatus = _stagger(step: 1, child: statusBox);
+    final animatedStatus = _stagger(context, step: 1, child: statusBox);
 
     return ElevatedPanel(
       padding: EdgeInsets.all(compact ? 12 : 16),
@@ -348,7 +350,7 @@ class _PreflightScreenState extends State<PreflightScreen>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      animatedTop,
+                      topSection,
                       const SizedBox(height: 10),
                       animatedStatus,
                     ],
@@ -359,7 +361,7 @@ class _PreflightScreenState extends State<PreflightScreen>
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                animatedTop,
+                topSection,
                 const SizedBox(height: 14),
                 animatedStatus,
               ],
@@ -398,8 +400,8 @@ class _PreflightScreenState extends State<PreflightScreen>
         ),
         const SizedBox(height: 10),
         TactileSegmentedControl<RobotMode>(
-          selectedValue: widget.selectedTargetMode,
-          onSelected: widget.onSelectTargetMode,
+          selectedValue: selectedTargetMode,
+          onSelected: onSelectTargetMode,
           verticalItem: true,
           borderRadius: 10,
           itemBorderRadius: 7,
@@ -455,8 +457,8 @@ class _PreflightScreenState extends State<PreflightScreen>
                       );
                     },
                     child: Text(
-                      widget.selectedTargetMode.summaryLabel,
-                      key: ValueKey(widget.selectedTargetMode),
+                      selectedTargetMode.summaryLabel,
+                      key: ValueKey(selectedTargetMode),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -475,7 +477,7 @@ class _PreflightScreenState extends State<PreflightScreen>
       variant: KeycapVariant.active,
       borderRadius: 10,
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 12 : 14),
-      onPressed: widget.onLaunchCockpit,
+      onPressed: onLaunchCockpit,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -495,8 +497,8 @@ class _PreflightScreenState extends State<PreflightScreen>
       ),
     );
 
-    final animatedControls = _stagger(step: 2, child: topControls);
-    final animatedLaunch = _stagger(step: 3, child: launchButton);
+    final animatedControls = _stagger(context, step: 2, child: topControls);
+    final animatedLaunch = _stagger(context, step: 3, child: launchButton);
 
     return ElevatedPanel(
       padding: EdgeInsets.all(compact ? 12 : 16),
