@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 264" width="1120" height="264" role="img" aria-label="ESP32 Dual-Mode Line Follower - Tactile Industrial Controller">
+  <defs>
+    <filter id="panelShadow" x="-4%" y="-6%" width="108%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#16171A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="keycapShadow" x="-6%" y="-10%" width="112%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="0" flood-color="#B8B5AA" flood-opacity="1"/>
+    </filter>
+    <linearGradient id="recessGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DAD7CE"/>
+      <stop offset="16%" stop-color="#E5E3DC"/>
+      <stop offset="100%" stop-color="#E5E3DC"/>
+    </linearGradient>
+    <pattern id="microGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#E5E3DC" stroke-width="0.8"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer Chassis Plate (Warm Alabaster #F3F2EE) -->
+  <rect x="2" y="2" width="1116" height="260" rx="16" fill="#F3F2EE" stroke="#CECCC3" stroke-width="1.5"/>
+  <!-- Subtle Technical Grid Texture -->
+  <rect x="14" y="14" width="1092" height="236" rx="10" fill="url(#microGrid)" opacity="0.65"/>
+  <!-- Inner Top Bevel Specular Line -->
+  <line x1="20" y1="4" x2="1100" y2="4" stroke="#FAF9F5" stroke-width="1.5" opacity="0.85"/>
+
+  <!-- Industrial Corner Fasteners -->
+  <g fill="#E5E3DC" stroke="#B8B5AA" stroke-width="1">
+    <circle cx="22" cy="22" r="4"/>
+    <circle cx="1098" cy="22" r="4"/>
+    <circle cx="22" cy="242" r="4"/>
+    <circle cx="1098" cy="242" r="4"/>
+  </g>
+  <g stroke="#8E8C82" stroke-width="0.9">
+    <line x1="19.5" y1="22" x2="24.5" y2="22"/>
+    <line x1="1095.5" y1="22" x2="1100.5" y2="22"/>
+    <line x1="19.5" y1="242" x2="24.5" y2="242"/>
+    <line x1="1095.5" y1="242" x2="1100.5" y2="242"/>
+  </g>
+
+  <!-- LEFT ZONE: Identity & Title -->
+  <!-- Hardware Emblem Pill -->
+  <g transform="translate(44, 34)">
+    <rect x="0" y="0" width="268" height="32" rx="7" fill="#E5E3DC" stroke="#B8B5AA" stroke-width="1"/>
+    <!-- Robot Emblem (Matches app RobotEmblem) -->
+    <rect x="6" y="5" width="22" height="22" rx="5" fill="#16171A"/>
+    <circle cx="17" cy="16" r="6.5" fill="none" stroke="#FAF9F5" stroke-width="2"/>
+    <circle cx="17" cy="16" r="2.2" fill="#FAF9F5"/>
+    <text x="38" y="20.5" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#16171A">ESP32-2WD // DUAL-MODE ROBOT</text>
+  </g>
+
+  <!-- Status Pill next to emblem -->
+  <g transform="translate(322, 34)">
+    <rect x="0" y="0" width="142" height="32" rx="7" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <circle cx="16" cy="16" r="4.5" fill="#15803D"/>
+    <text x="29" y="20.5" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#15803D">AP 192.168.4.1</text>
+  </g>
+
+  <!-- Main Heading -->
+  <text x="44" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="36" font-weight="700" letter-spacing="-0.8" fill="#16171A">ESP32 Line Follower</text>
+
+  <!-- Concise Indonesian Subtitle -->
+  <text x="44" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#555760">Robot beroda dua (2WD) dengan kendali otomatis PID 100 Hz dan kontrol</text>
+  <text x="44" y="165" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#555760">manual real-time via aplikasi taktil LF Controller berbasis WebSocket.</text>
+
+  <!-- Tactile Keycap Spec Chips -->
+  <g transform="translate(44, 192)">
+    <!-- Chip 1 -->
+    <g filter="url(#keycapShadow)">
+      <rect x="0" y="0" width="122" height="32" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    </g>
+    <circle cx="14" cy="16" r="3.5" fill="#D9381E"/>
+    <text x="25" y="20" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11" font-weight="700" fill="#16171A">RUST ESP-IDF</text>
+
+    <!-- Chip 2 -->
+    <g transform="translate(132, 0)">
+      <g filter="url(#keycapShadow)">
+        <rect x="0" y="0" width="118" height="32" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      </g>
+      <circle cx="14" cy="16" r="3.5" fill="#1E40AF"/>
+      <text x="25" y="20" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11" font-weight="700" fill="#16171A">FLUTTER APP</text>
+    </g>
+
+    <!-- Chip 3 -->
+    <g transform="translate(260, 0)">
+      <g filter="url(#keycapShadow)">
+        <rect x="0" y="0" width="130" height="32" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      </g>
+      <circle cx="14" cy="16" r="3.5" fill="#15803D"/>
+      <text x="25" y="20" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11" font-weight="700" fill="#16171A">5-CH TCRT5000</text>
+    </g>
+
+    <!-- Chip 4 -->
+    <g transform="translate(400, 0)">
+      <g filter="url(#keycapShadow)">
+        <rect x="0" y="0" width="110" height="32" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      </g>
+      <circle cx="14" cy="16" r="3.5" fill="#D97706"/>
+      <text x="25" y="20" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11" font-weight="700" fill="#16171A">PID 100 HZ</text>
+    </g>
+  </g>
+
+  <!-- RIGHT ZONE: Mini Tactile Telemetry Instrument Module -->
+  <g transform="translate(652, 30)" filter="url(#panelShadow)">
+    <rect x="0" y="0" width="424" height="204" rx="12" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1.2"/>
+
+    <!-- Instrument Module Header -->
+    <text x="16" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#16171A">TELEMETRI SENSOR GARIS (S1 - S5)</text>
+    <text x="408" y="26" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="11" font-weight="700" fill="#D9381E">GARIS TERBACA (2/5)</text>
+
+    <!-- Recessed Sensor Array Well -->
+    <rect x="16" y="38" width="392" height="82" rx="8" fill="url(#recessGrad)" stroke="#B8B5AA" stroke-width="1"/>
+
+    <!-- 5 Sensor Cards -->
+    <!-- S1 (inactive) -->
+    <g transform="translate(24, 46)">
+      <rect x="0" y="0" width="68" height="66" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      <text x="34" y="22" text-anchor="middle" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#16171A">S1</text>
+      <circle cx="34" cy="36" r="4.5" fill="#B8B5AA"/>
+      <text x="34" y="55" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="600" fill="#555760">-2</text>
+    </g>
+
+    <!-- S2 (ACTIVE - Signal Vermilion) -->
+    <g transform="translate(101, 46)">
+      <rect x="0" y="0" width="68" height="66" rx="6" fill="#D9381E" stroke="#991B1B" stroke-width="1"/>
+      <text x="34" y="22" text-anchor="middle" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FAF9F5">S2</text>
+      <circle cx="34" cy="36" r="4.5" fill="#FAF9F5"/>
+      <text x="34" y="55" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700" fill="#FAF9F5">-1</text>
+    </g>
+
+    <!-- S3 (ACTIVE - Signal Vermilion) -->
+    <g transform="translate(178, 46)">
+      <rect x="0" y="0" width="68" height="66" rx="6" fill="#D9381E" stroke="#991B1B" stroke-width="1"/>
+      <text x="34" y="22" text-anchor="middle" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#FAF9F5">S3</text>
+      <circle cx="34" cy="36" r="4.5" fill="#FAF9F5"/>
+      <text x="34" y="55" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700" fill="#FAF9F5">0</text>
+    </g>
+
+    <!-- S4 (inactive) -->
+    <g transform="translate(255, 46)">
+      <rect x="0" y="0" width="68" height="66" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      <text x="34" y="22" text-anchor="middle" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#16171A">S4</text>
+      <circle cx="34" cy="36" r="4.5" fill="#B8B5AA"/>
+      <text x="34" y="55" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="600" fill="#555760">+1</text>
+    </g>
+
+    <!-- S5 (inactive) -->
+    <g transform="translate(332, 46)">
+      <rect x="0" y="0" width="68" height="66" rx="6" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+      <text x="34" y="22" text-anchor="middle" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#16171A">S5</text>
+      <circle cx="34" cy="36" r="4.5" fill="#B8B5AA"/>
+      <text x="34" y="55" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="600" fill="#555760">+2</text>
+    </g>
+
+    <!-- Bottom Telemetry Readout Strip -->
+    <rect x="16" y="132" width="392" height="56" rx="8" fill="#E5E3DC" stroke="#CECCC3" stroke-width="1"/>
+    <line x1="146" y1="142" x2="146" y2="178" stroke="#CECCC3" stroke-width="1"/>
+    <line x1="278" y1="142" x2="278" y2="178" stroke="#CECCC3" stroke-width="1"/>
+
+    <!-- Cell 1: MCU -->
+    <text x="28" y="152" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#555760">MIKROKONTROLER</text>
+    <text x="28" y="174" font-family="ui-monospace, Consolas, monospace" font-size="13.5" font-weight="700" fill="#16171A">WROOM-32U</text>
+
+    <!-- Cell 2: Control Loop -->
+    <text x="158" y="152" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#555760">LOOP / WS</text>
+    <text x="158" y="174" font-family="ui-monospace, Consolas, monospace" font-size="13.5" font-weight="700" fill="#1E40AF">100 / 5 Hz</text>
+
+    <!-- Cell 3: Battery -->
+    <text x="290" y="152" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#555760">DAYA UTAMA</text>
+    <text x="290" y="174" font-family="ui-monospace, Consolas, monospace" font-size="13.5" font-weight="700" fill="#15803D">2S 18650</text>
+  </g>
+</svg>

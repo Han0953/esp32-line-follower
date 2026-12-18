@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 96" width="1120" height="96" role="img" aria-label="Design System Color Tokens - Tactile Industrial Hardware Pendant">
+  <rect x="2" y="2" width="1116" height="92" rx="12" fill="#F3F2EE" stroke="#CECCC3" stroke-width="1.5"/>
+
+  <!-- 8 Token Swatches (each 126px wide, 10px gap, left margin 21px) -->
+  <!-- 1: Chassis -->
+  <g transform="translate(21, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#F3F2EE" stroke="#B8B5AA" stroke-width="1"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">BG Chassis</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#555760">#F3F2EE</text>
+  </g>
+
+  <!-- 2: Elevated -->
+  <g transform="translate(157, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#FAF9F5" stroke="#B8B5AA" stroke-width="1"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">Surface Keycap</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#555760">#FAF9F5</text>
+  </g>
+
+  <!-- 3: Recessed -->
+  <g transform="translate(293, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#E5E3DC" stroke="#B8B5AA" stroke-width="1"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">Recessed Well</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#555760">#E5E3DC</text>
+  </g>
+
+  <!-- 4: Ink Primary -->
+  <g transform="translate(429, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#16171A"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">Obsidian Ink</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#555760">#16171A</text>
+  </g>
+
+  <!-- 5: Technical Cobalt -->
+  <g transform="translate(565, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#1E40AF"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">Active Mode</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#1E40AF">#1E40AF</text>
+  </g>
+
+  <!-- 6: Signal Vermilion -->
+  <g transform="translate(701, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#D9381E"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">STOP / Sensor</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#D9381E">#D9381E</text>
+  </g>
+
+  <!-- 7: Instrument Emerald -->
+  <g transform="translate(837, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#15803D"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">Online / LED</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#15803D">#15803D</text>
+  </g>
+
+  <!-- 8: Calibration Amber -->
+  <g transform="translate(973, 14)">
+    <rect x="0" y="0" width="126" height="68" rx="8" fill="#FAF9F5" stroke="#CECCC3" stroke-width="1"/>
+    <rect x="8" y="8" width="110" height="24" rx="4" fill="#D97706"/>
+    <text x="10" y="47" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#16171A">PID / Alert</text>
+    <text x="10" y="61" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="600" fill="#D97706">#D97706</text>
+  </g>
+</svg>
